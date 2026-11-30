@@ -5,6 +5,7 @@ import { lookup as lookupCountry } from "geoip-country"
 import type {
     BittorrentAddTorrentUrlRequest,
     BittorrentInvokeActionRequest,
+    BittorrentRenameTorrentEntryRequest,
     BittorrentServerConfig,
     BittorrentSetTorrentFileSelectionRequest,
     BittorrentSetTorrentFilePriorityRequest,
@@ -311,6 +312,18 @@ class BittorrentManager {
             throw new Error("Torrent file priorities not supported for this client")
         }
         return runtime.setTorrentFilePriority(request.id, request.fileIndexes, request.priorityId)
+    }
+
+    async renameTorrentEntry(sender: WebContents, request: BittorrentRenameTorrentEntryRequest) {
+        const runtime = await this.getSession(sender)
+        if (!runtime.renameTorrentEntry) throw new Error("File names cannot be changed for this client")
+        if (typeof request?.path !== "string" || !request.path.trim()) throw new Error("Invalid file or folder path")
+        return runtime.renameTorrentEntry({
+            id: this.requireString(request?.id, "torrent id"),
+            path: request.path,
+            name: this.requireString(request?.name, "new name"),
+            index: request.index,
+        })
     }
 
     disconnectWindow(sender: WebContents | null | undefined) {

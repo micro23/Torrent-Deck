@@ -350,7 +350,59 @@ describe("torrent details", function () {
     await eventually(async () => (await filesTab.$$("tbody tr")).length)
       .satisfies("decrease after collapsing a folder", (count) => count < rowCountBeforeCollapse)
 
+    const search = filesTab.$("input[aria-label='Search torrent files']")
+    await search.setValue("documents setup")
+    await eventually(() => filesTab.$(".torrent-file-tools > [role='status']").getText()).equals("1 matching file")
+    await eventually(() => filesTab.$("tbody tr[data-file-index] .torrent-details-file-name").getText()).contains("guides/setup.txt")
+    await search.clearValue()
+    await eventually(async () => (await filesTab.$$("tbody tr")).length)
+      .satisfies("restore the collapsed tree", (count) => count < rowCountBeforeCollapse)
+
     await torrent.closeDetailsPanel()
+  })
+
+  it("confirms Deluge renames and limits file priority changes to matches", async function () {
+    this.timeout(60_000)
+    if (!getTestFixture().client.features.renameTorrentEntries) return this.skip()
+    const filename = await createTorrentFile(tracker, { files: { "Bonus/scene.txt": 10_000, "Bonus2/scene.txt": 10_000 } })
+    const transfer = await this.app.uploadTorrent({ filename })
+    await transfer.waitForExist()
+    const panel = await transfer.openDetailsPanel()
+    try {
+      await transfer.openDetailsTab("files")
+      const files = panel.$("[data-role='torrent-details-files']")
+      const rename = async (row: string, name: string) => {
+        await files.$(`${row} .torrent-file-rename-button`).click()
+        const form = files.$("form.torrent-file-rename")
+        await form.$("input").setValue(name)
+        await form.$("button[type='submit']").click()
+        await form.waitForExist({ reverse: true })
+      }
+      const folder = "tr.torrent-details-folder-row[data-file-path$='/Bonus'], tr.torrent-details-folder-row[data-file-path='Bonus']"
+      const folderRow = await files.$(folder)
+      await folderRow.waitForDisplayed()
+      const folderPath = await folderRow.getAttribute("data-file-path")
+      await rename(`tr[data-file-path='${folderPath}']`, "Extras")
+      await files.$("tr[data-file-path$='Extras/scene.txt']").waitForDisplayed()
+      await files.$("tr[data-file-path$='Bonus2/scene.txt']").waitForDisplayed()
+      await rename("tr[data-file-path$='Extras/scene.txt']", "alternate.txt")
+      await files.$("tr[data-file-path$='Extras/alternate.txt']").waitForDisplayed()
+      await files.$("tr[data-file-path$='Bonus2/scene.txt']").waitForDisplayed()
+
+      const search = files.$("input[aria-label='Search torrent files']")
+      await search.setValue("extras alternate")
+      await eventually(() => files.$(".torrent-file-tools > [role='status']").getText()).equals("1 matching file")
+      await files.$("select[aria-label='Priority for matching files']").selectByAttribute("value", "skip")
+      const changed = files.$("tr[data-file-path$='Extras/alternate.txt'] [data-role='torrent-details-file-priority'] .text")
+      await eventually(() => changed.getText()).equals("Skip")
+      await search.clearValue()
+      await files.$("select[aria-label='Filter files by download selection']").selectByAttribute("value", "skipped")
+      await eventually(() => files.$(".torrent-file-tools > [role='status']").getText()).equals("1 matching file")
+      await files.$("tr[data-file-path$='Bonus2/scene.txt']").waitForExist({ reverse: true })
+    } finally {
+      await transfer.closeDetailsPanel()
+      if (await transfer.isExisting()) await transfer.delete()
+    }
   })
 
   it("shows every torrent tracker in the trackers tab", async function () {

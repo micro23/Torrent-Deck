@@ -1,4 +1,4 @@
-import { DECK_THEME_CATEGORIES } from "@shared/deck-themes";
+import { DECK_SPORTS_CLUBS, DECK_THEME_CATEGORIES } from "@shared/deck-themes";
 
 export class SettingsGeneralController {
     settings: any;
@@ -6,14 +6,20 @@ export class SettingsGeneralController {
     platform: any;
     general: any;
 
-    themeCategories = DECK_THEME_CATEGORIES;
+    themeSearch = "";
 
-    categoryThemes(category: typeof DECK_THEME_CATEGORIES[number]) {
-        return this.deckThemes().filter((theme) => category.themes.includes(theme.basename));
+    visibleThemeCategories() {
+        return DECK_THEME_CATEGORIES.filter(category => this.categoryThemes(category).length > 0);
     }
 
-    deckThemes() {
-        return (this.themes || []).filter((theme) => theme.basename !== "system");
+    categoryThemes(category: typeof DECK_THEME_CATEGORIES[number]) {
+        const terms = this.themeSearch.trim().toLowerCase().split(/\s+/);
+        return (this.themes || []).filter(theme => {
+            if (!category.themes.includes(theme.basename)) return false;
+            const club = DECK_SPORTS_CLUBS[theme.basename as keyof typeof DECK_SPORTS_CLUBS];
+            const text = [theme.theme, theme.basename, category.label, club?.city, club?.sport].join(" ").toLowerCase();
+            return terms.every(term => text.includes(term));
+        });
     }
 
     themePreview(theme: any) {

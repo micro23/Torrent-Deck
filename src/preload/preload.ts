@@ -70,6 +70,7 @@ const electorrentBridge: ElectorrentBridge = {
         removeTorrentTracker: (request) => invoke(IPC_CHANNELS.bittorrent.removeTorrentTracker, request),
         setTorrentFileSelection: (request) => invoke(IPC_CHANNELS.bittorrent.setTorrentFileSelection, request),
         setTorrentFilePriority: (request) => invoke(IPC_CHANNELS.bittorrent.setTorrentFilePriority, request),
+        renameTorrentEntry: (request) => invoke(IPC_CHANNELS.bittorrent.renameTorrentEntry, request),
     },
     updates: {
         check: (verbose?: boolean) => invoke(IPC_CHANNELS.updates.check, { verbose }),

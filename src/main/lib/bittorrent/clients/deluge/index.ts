@@ -1,6 +1,6 @@
 import request from "@cypress/request"
 
-import type { BittorrentFilePriority, BittorrentFileSelection, BittorrentServerConfig, BittorrentTorrentDetailsData, BittorrentTorrentDetailsFile, BittorrentTorrentDetailsTracker, BittorrentTorrentPeer, TorrentClientConnection } from "@shared/ipc-contract"
+import type { BittorrentFilePriority, BittorrentFileSelection, BittorrentRenameTorrentEntryRequest, BittorrentServerConfig, BittorrentTorrentDetailsData, BittorrentTorrentDetailsFile, BittorrentTorrentDetailsTracker, BittorrentTorrentPeer, TorrentClientConnection } from "@shared/ipc-contract"
 import {
     defer,
     HTTP_LOGIN_TIMEOUT,
@@ -86,10 +86,18 @@ const DELUGE_TORRENT_DETAIL_FIELDS = [
 const DELUGE_TORRENT_FILES_FIELDS = ["files", "file_progress", "file_priorities"]
 const DELUGE_FILE_PRIORITIES: readonly BittorrentFilePriority[] = Object.freeze([
     { id: "skip", label: "Skip", value: 0, wanted: false },
-    { id: "normal", label: "Normal", value: 1, wanted: true },
-    { id: "high", label: "High", value: 2, wanted: true },
-    { id: "highest", label: "Highest", value: 5, wanted: true },
+    { id: "low", label: "Low", value: 1, wanted: true },
+    { id: "normal", label: "Normal", value: 4, wanted: true },
+    { id: "high", label: "High", value: 7, wanted: true },
 ])
+const LEGACY_DELUGE_FILE_PRIORITIES: readonly BittorrentFilePriority[] = Object.freeze([
+    { id: "skip", label: "Skip", value: 0, wanted: false },
+    { id: "normal", label: "Normal", value: 1, wanted: true },
+    { id: "high", label: "High", value: 5, wanted: true },
+    { id: "highest", label: "Highest", value: 7, wanted: true },
+])
+const DELUGE_PRIORITY_GROUPS = [0, 1, 1, 1, 4, 7, 7, 7]
+const LEGACY_DELUGE_PRIORITY_GROUPS = [0, 1, 5, 5, 5, 5, 5, 7]
 
 export class DelugeRuntime implements BittorrentRuntime {
     readonly actions: TorrentActionItem[] = [
@@ -134,10 +142,19 @@ export class DelugeRuntime implements BittorrentRuntime {
     }
 
     private supportsLabels = false
+    private legacyPriorityScale = false
 
     private lastLabels: string[] = []
 
     private downloadLocation: string | null = null
+
+    private get filePriorities() {
+        return this.legacyPriorityScale ? LEGACY_DELUGE_FILE_PRIORITIES : DELUGE_FILE_PRIORITIES
+    }
+
+    private get normalFilePriority() {
+        return this.legacyPriorityScale ? 1 : 4
+    }
 
     private getUploadOptions(options?: Record<string, any>) {
         if (!options) {
@@ -149,7 +166,7 @@ export class DelugeRuntime implements BittorrentRuntime {
             : []
         const filePriorities = fileSelection.length > 0
             ? fileSelection.reduce<number[]>((priorities, file) => {
-                priorities[file.index] = file.wanted ? 1 : 0
+                priorities[file.index] = file.wanted ? this.normalFilePriority : 0
                 return priorities
             }, [])
             : undefined
@@ -307,6 +324,7 @@ export class DelugeRuntime implements BittorrentRuntime {
         if (typeof version !== "string" || !version.trim()) {
             throw new Error("Deluge did not return its version")
         }
+        this.legacyPriorityScale = version.trim().startsWith("1.")
 
         try {
             const enabledPlugins = await defer<string[]>((done) => this.rpc("core.get_enabled_plugins", [], done))
@@ -326,7 +344,8 @@ export class DelugeRuntime implements BittorrentRuntime {
                 magnetLinks: Array.isArray(methods) && methods.includes("core.add_torrent_magnet"),
                 labels: this.supportsLabels,
                 uploadFileSelection: true,
-                filePriorities: DELUGE_FILE_PRIORITIES,
+                filePriorities: this.filePriorities,
+                renameTorrentEntries: true,
                 torrentDetails: true,
                 torrentPeers: true,
                 torrentTrackers: true,
@@ -458,40 +477,84 @@ export class DelugeRuntime implements BittorrentRuntime {
     }
 
     async getTorrentFiles(hash: string): Promise<BittorrentTorrentDetailsFile[]> {
-        const details = await defer<Record<string, any>>((done) => this.rpc("web.get_torrent_status", [hash, DELUGE_TORRENT_FILES_FIELDS], done))
+        const details = await this.getTorrentFileStatus(hash)
         const files = Array.isArray(details.files) ? details.files : []
         const fileProgress = Array.isArray(details.file_progress) ? details.file_progress : []
         const filePriorities = Array.isArray(details.file_priorities) ? details.file_priorities : []
+        const groups = this.legacyPriorityScale ? LEGACY_DELUGE_PRIORITY_GROUPS : DELUGE_PRIORITY_GROUPS
 
-        return files.map((file: any, index: number) => {
-                const priority = filePriorities[index] != null ? Number(filePriorities[index]) : undefined
-                const progressValue = typeof fileProgress[index] === "number"
-                    ? fileProgress[index]
-                    : (Number(fileProgress[index]) || 0)
+        return files.map((file: any, position: number) => {
+            const index = file.index == null ? position : Number(file.index)
+            const rawPriority = filePriorities[index] != null ? Number(filePriorities[index]) : undefined
+            const priority = rawPriority === undefined ? undefined : groups[rawPriority] ?? rawPriority
+            return {
+                index,
+                path: file.path || "",
+                name: (file.path || "").split(/[/\\]/).pop() || "",
+                size: typeof file.size === "number" ? file.size : (parseInt(String(file.size), 10) || 0),
+                progress: Math.max(0, Math.min(1, Number(fileProgress[index]) || 0)),
+                priority,
+                wanted: priority !== 0,
+            }
+        })
+    }
 
-                return {
-                    index: file.index != null ? Number(file.index) : index,
-                    path: file.path || "",
-                    name: (file.path || "").split(/[/\\]/).pop() || "",
-                    size: typeof file.size === "number" ? file.size : (parseInt(String(file.size), 10) || 0),
-                    progress: Math.max(0, Math.min(1, progressValue)),
-                    priority,
-                    wanted: priority !== 0,
-                }
-            })
+    private getTorrentFileStatus(hash: string) {
+        return defer<Record<string, any>>((done) => this.rpc("web.get_torrent_status", [hash, DELUGE_TORRENT_FILES_FIELDS], done))
     }
 
     async setTorrentFilePriority(hash: string, fileIndexes: number[], priorityId: string): Promise<void> {
-        const priority = DELUGE_FILE_PRIORITIES.find((item) => item.id === priorityId)
+        const priority = this.filePriorities.find((item) => item.id === priorityId)
         if (!priority) throw new Error(`Unsupported Deluge file priority: ${priorityId}`)
         if (!fileIndexes.length) return
 
-        const files = await this.getTorrentFiles(hash)
-        const priorities = files.map((file) => file.priority ?? 1)
+        const details = await this.getTorrentFileStatus(hash)
+        const files = Array.isArray(details.files) ? details.files : []
+        const priorities: number[] = Array.isArray(details.file_priorities) && details.file_priorities.length
+            ? [...details.file_priorities] : files.map(() => this.normalFilePriority)
         fileIndexes.forEach((index) => {
-            if (index >= 0 && index < priorities.length) priorities[index] = priority.value
+            if (Number.isInteger(index) && index >= 0 && index < priorities.length) priorities[index] = priority.value
         })
-        await defer<void>((done) => this.rpc("core.set_torrent_file_priorities", [hash, priorities], done))
+        const result = await defer<unknown>((done) => this.rpc("core.set_torrent_options", [[hash], { file_priorities: priorities }], done))
+        if (result === false) throw new Error("Deluge declined the file priority change")
+    }
+
+    async renameTorrentEntry({ id, path, name, index }: BittorrentRenameTorrentEntryRequest): Promise<void> {
+        if (!name || /^\.+$/.test(name) || /[/\\]/.test(name) || [...name].some(char => char.charCodeAt(0) < 32)) {
+            throw new Error("Enter a name without folder separators or control characters")
+        }
+        if (index !== undefined && (!Number.isInteger(index) || index < 0)) throw new Error("Invalid torrent file index")
+        const source = path.replace(/\\/g, "/").replace(/\/+$/, "")
+        if (source.split("/").some(part => !part || part === "." || part === "..")) throw new Error("Invalid file or folder path")
+        const destination = source.slice(0, source.lastIndexOf("/") + 1) + name
+        const files = await this.getTorrentFiles(id)
+        const expected = new Map<number, string>()
+        for (const file of files) {
+            const current = file.path.replace(/\\/g, "/")
+            if (index === undefined ? current.startsWith(source + "/") : index === file.index && current === source) {
+                expected.set(file.index, destination + current.slice(source.length))
+            }
+        }
+        if (!expected.size) throw new Error("The file or folder has moved. Refresh and try again.")
+        if (source === destination) return
+        const destinationKey = destination.toLowerCase()
+        if (files.some(file => {
+            const current = file.path.replace(/\\/g, "/").toLowerCase()
+            return !expected.has(file.index) && (current === destinationKey || current.startsWith(destinationKey + "/"))
+        })) throw new Error("A file or folder with that name already exists")
+
+        const result = index === undefined
+            ? await defer<unknown>(done => this.rpc("core.rename_folder", [id, source + "/", destination + "/"], done))
+            : await defer<unknown>(done => this.rpc("core.rename_files", [id, [[index, destination]]], done))
+        if (result === false) throw new Error("Deluge declined the rename")
+
+        for (let attempt = 0; attempt < 10; attempt++) {
+            if (attempt > 0) await new Promise<void>(resolve => setTimeout(resolve, 300))
+            const current = await this.getTorrentFiles(id)
+            const confirmed = current.filter(file => expected.get(file.index) === file.path.replace(/\\/g, "/"))
+            if (confirmed.length === expected.size) return
+        }
+        throw new Error("Deluge has not confirmed the new name yet")
     }
 
     async getTorrentPeers(hash: string): Promise<BittorrentTorrentPeer[]> {

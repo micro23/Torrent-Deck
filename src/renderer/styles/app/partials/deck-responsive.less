@@ -2,6 +2,31 @@
 // both before allocating space to a theme's masthead and instrumentation.
 html[data-theme] body #page-torrents .main-content.is-virtual-library { overflow-anchor: none; }
 
+.torrent-file-tools {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .45rem .65rem;
+    padding: .5rem;
+    background: var(--surface-2);
+    color: var(--text);
+
+    :is(input, select, button) {
+        max-width: 100%;
+        min-height: 2rem;
+        padding: .3rem .5rem;
+        border: 1px solid var(--line-strong);
+        border-radius: var(--deck-control-radius, 5px);
+        background: var(--surface);
+        color: var(--text);
+        font: inherit;
+    }
+    input { flex: 1 1 11rem; min-width: 0; }
+    button:not(:disabled) { cursor: pointer; }
+    button:disabled { opacity: .5; }
+    .torrent-file-pages { display: flex; align-items: center; gap: .35rem; white-space: nowrap; }
+}
+
 html[data-theme][data-theme][data-theme][data-theme] body #page-torrents #torrentTable > tbody > tr.library-spacer {
     pointer-events: none;
     background: none !important;
@@ -136,7 +161,15 @@ html[data-theme="light"][data-theme] body #page-torrents .notebook-brand {
         .deck-overview .sports-stadium-thumb { width: 48px; height: 38px; }
         .deck-overview .sports-facts { display: none !important; }
         .deck-overview .sports-name-lockup strong { font-size: clamp(16px, 4vw, 30px) !important; }
-        .deck-overview .matrix-masthead h1 { font-size: clamp(18px, 4vw, 32px) !important; }
+        .deck-overview .matrix-session-filters button { min-height: 22px; padding-inline: 5px; font-size: 10px; }
+        .deck-overview .matrix-masthead h1 { font-size: clamp(14px, 3.4vw, 22px) !important; }
+        .deck-overview .forest-feature {
+            width: 100%;
+            padding: 2px 8px;
+            .forest-feature-label, .forest-feature-progress { font-size: 10px; line-height: 1.15; }
+            h2 { margin: 0; font-size: clamp(13px, 3vw, 20px); line-height: 1.15; }
+            h2 button { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+        }
         .deck-overview .deck-stats-grid {
             gap: 5px !important;
             min-height: 0;

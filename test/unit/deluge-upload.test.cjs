@@ -47,7 +47,7 @@ test('Deluge sends exact file bytes through the authenticated JSON endpoint with
   assert.deepEqual(Buffer.from(request.body.params[1], 'base64'), Buffer.from(bytes))
   assert.equal(request.body.params[2].download_location, '/downloads')
   assert.equal(request.body.params[2].add_paused, true)
-  assert.deepEqual(Array.from(request.body.params[2].file_priorities), [1, 0])
+  assert.deepEqual(Array.from(request.body.params[2].file_priorities), [4, 0])
   assert.equal(request.body.params[2].max_download_speed, undefined, 'Preserve server defaults')
 })
 
