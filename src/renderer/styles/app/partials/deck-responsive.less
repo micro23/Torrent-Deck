@@ -1,5 +1,23 @@
 // Desktop layouts share the torrent table and controls. Keep enough room for
 // both before allocating space to a theme's masthead and instrumentation.
+html[data-theme] body #page-torrents .main-content.is-virtual-library { overflow-anchor: none; }
+
+html[data-theme][data-theme][data-theme][data-theme] body #page-torrents #torrentTable > tbody > tr.library-spacer {
+    pointer-events: none;
+    background: none !important;
+
+    > td {
+        height: var(--library-space) !important;
+        min-height: 0 !important;
+        max-height: none !important;
+        padding: 0 !important;
+        border: 0 !important;
+        background: none !important;
+        box-shadow: none !important;
+        line-height: 0 !important;
+    }
+}
+
 html[data-theme] body #page-torrents {
     .library-heading-short { display: none; }
     .deck-toolbar-search,

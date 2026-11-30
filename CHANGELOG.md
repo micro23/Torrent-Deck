@@ -1,5 +1,11 @@
 # Changes since the Electorrent fork
 
+## 2.19.31 — large library performance
+
+- Scroll through the entire library while the table renders only the rows near the viewport. Wrapped filenames and keyboard navigation still work across the full list.
+- Apply filters sooner and reuse search results across transfer updates when names and hashes stay the same.
+- Reuse unchanged Deluge rows on each refresh and keep the base theme stylesheets loaded for faster switching.
+
 ## 2.19.30 — dashboards and themes at desktop and compact sizes
 
 - Keep search and transfer controls in reach when the window gets narrow. Compact telemetry and smaller sidebars leave more room for torrent rows.
