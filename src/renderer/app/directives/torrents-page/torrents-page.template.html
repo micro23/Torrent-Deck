@@ -160,6 +160,8 @@
                                 ng-repeat="col in $server.columns | filter:{enabled: true} track by col.name"
                                 rz-col="col.attribute"
                                 ng-attr-data-col="{{col.attribute}}"
+                                ng-attr-title="{{::col.name}}"
+                                ng-attr-aria-label="{{::col.name}}"
                                 sort-header
                                 sort-key="col.attribute"
                             >
@@ -168,7 +170,8 @@
                                     ng-disabled="arrayTorrents.length === 0" ng-checked="allResultsSelected()"
                                     ng-prop-indeterminate="selectedCount() > 0 && !allResultsSelected()"
                                     ng-click="toggleResultSelection($event)">
-                                {{::col.name}}
+                                <span class="library-heading-full">{{::col.name}}</span>
+                                <span class="library-heading-short" aria-hidden="true">{{::(compactColumnLabels[col.attribute] || col.name)}}</span>
                             </th>
                         </tr>
                     </thead>
@@ -304,7 +307,8 @@
                 </div>
             </div>
             <span class="status-ip" title="Public IP reported by the torrent server">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 8.8a15 15 0 0 1 20 0M5 12a10 10 0 0 1 14 0m-11 3.2a5 5 0 0 1 8 0M12 19h.01"/></svg>{{sessionStats.external_ip || 'IP unavailable'}}
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 8.8a15 15 0 0 1 20 0M5 12a10 10 0 0 1 14 0m-11 3.2a5 5 0 0 1 8 0M12 19h.01"/></svg>
+                <span ng-attr-title="{{sessionStats.external_ip || undefined}}">{{sessionStats.external_ip || 'IP unavailable'}}</span>
             </span>
             <span class="usa-footer-eagle" ng-if="$root.deckTheme === 'independence'" aria-hidden="true"></span>
         </footer>

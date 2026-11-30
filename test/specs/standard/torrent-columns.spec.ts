@@ -206,7 +206,7 @@ describe("torrent columns", function () {
     await this.app.settingsSave()
     await this.app.torrentsPageIsVisible()
 
-    const ratioHeader = $("#torrentTable thead").$("th=Ratio")
+    const ratioHeader = $("#torrentTable thead th[data-col='ratio']")
     await ratioHeader.waitForDisplayed({ timeout: 10 * 1000 })
     await eventually(async () => (await ratioHeader.getSize()).width)
       .satisfies("equal the default width", (width) => Math.abs(width - defaultRatioWidth) <= 1)

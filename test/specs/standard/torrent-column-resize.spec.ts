@@ -23,6 +23,9 @@ describe("torrent column resizing", function () {
       const puppeteer = await browser.getPuppeteer()
       const page = (await puppeteer.pages()).find(page => page.url().startsWith("file:"))
       if (!page) throw new Error("Electron renderer page not found")
+      // This spec asserts absolute column widths. Compact window behavior is
+      // covered separately by the dashboard alignment spec.
+      await page.setViewport({ width: 1280, height: 800, deviceScaleFactor: 1 })
       const target = await page.$("#torrentTable thead th[data-col='decodedName']")
       const handle = await page.$("#torrentTable thead th[data-col='decodedName'] .rz-handle")
       let bounds = await target?.boundingBox()

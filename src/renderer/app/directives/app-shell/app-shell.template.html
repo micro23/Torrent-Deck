@@ -6,7 +6,7 @@
             current-page="currentPage()">
         </title-bar-menu>
         <span class="title-bar-server-name-anchor">
-            <span class="title-bar-server-name">{{connectedServerName()}}</span>
+            <span class="title-bar-server-name" ng-attr-title="{{connectedServerName()}}">{{connectedServerName()}}</span>
             <span
                 ng-if="showSyncConnectionIndicator()"
                 class="title-bar-sync-connection-indicator"

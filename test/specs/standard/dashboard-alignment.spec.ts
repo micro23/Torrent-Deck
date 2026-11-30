@@ -1,7 +1,9 @@
 import chai from "chai"
 import { $, $$, browser } from "@wdio/globals"
-import { configureSpec } from "../../framework/fixture"
-import { visibleBounds } from "../../e2e/geometry"
+import { configureSpec, getTestFixture } from "../../framework/fixture"
+import { clickVisibleElement, visibleBounds } from "../../e2e/geometry"
+import { eventually } from "../../e2e/eventually"
+import { createTorrentFile } from "../../torrent"
 
 const assert: Chai.AssertStatic = chai.assert
 
@@ -37,5 +39,37 @@ describe("WebUI dashboard alignment", function () {
     }
     const caption = await $(".dh-stat:nth-child(3) small").getText()
     assert.match(caption, /^\d+ ↓ · \d+ ↑$/)
+  })
+
+  it("keeps search and torrent rows reachable across the core themes in a compact window", async function () {
+    this.timeout(90_000)
+    const file = await createTorrentFile(getTestFixture().tracker, { fileSize: 1000 })
+    const torrent = await this.app.uploadTorrent({ filename: file })
+    await torrent.waitForExist()
+    const puppeteer = await browser.getPuppeteer()
+    const page = (await puppeteer.pages()).find(page => page.url().endsWith("/index.html"))
+    if (!page) throw new Error("Electron renderer not found")
+
+    try {
+      await page.setViewport({ width: 620, height: 490, deviceScaleFactor: 1 })
+      for (const theme of ["darkhand", "terminal", "matrix", "dark", "light", "ocean", "forest", "sunset"]) {
+        await eventually(() => $("html").getAttribute("data-theme")).equals(theme)
+        const search = ".deck-toolbar-search input"
+        await clickVisibleElement(search)
+        assert.isTrue(await $(search).isFocused(), theme)
+        await browser.keys("Escape")
+        const library = await visibleBounds("#page-torrents .main-content")
+        const header = await visibleBounds("#torrentTable thead")
+        assert.isAtLeast(Math.min(library.y + library.height, 490) - header.y - header.height, 30, theme)
+        const name = await visibleBounds(`${torrent.query} .torrent-name-content`)
+        assert.isAtLeast(name.width, 32, theme)
+        await browser.keys("t")
+      }
+    } finally {
+      await browser.keys("d")
+      await eventually(() => $("html").getAttribute("data-theme")).equals("darkhand")
+      await page.setViewport({ width: 1280, height: 800, deviceScaleFactor: 1 })
+      if (await torrent.isExisting()) await torrent.delete()
+    }
   })
 })
