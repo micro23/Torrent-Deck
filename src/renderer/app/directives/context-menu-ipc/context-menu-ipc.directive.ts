@@ -91,8 +91,8 @@ export class ContextMenuIpcDirective implements IDirective {
                 const debugItem = scope.debug && this.$rootScope.$btclient
                     ? serializeItem({ label: 'Debug', icon: 'help', role: 'debug', click: scope.debug }) || undefined
                     : undefined
-                const themeLink = document.querySelector<HTMLLinkElement>('link[href*="css/themes/"]')
-                const theme: ColorTheme = themeLink?.href.includes('/dark.css') ? 'dark' : 'light'
+                const themeLink = document.querySelector<HTMLLinkElement>('link[data-deck-base-theme][media="all"]')
+                const theme: ColorTheme = themeLink?.dataset.deckBaseTheme === 'dark' ? 'dark' : 'light'
 
                 void window.electorrent.app.getMeta().then((meta) => {
                     void window.electorrent.contextMenu.show({

@@ -731,7 +731,7 @@ export class App {
   }
 
   async getAppliedThemeHref() {
-    const themeLink = $("head link[ng-href]")
+    const themeLink = $('head link[data-deck-base-theme][media="all"]')
     await themeLink.waitForExist()
     return await themeLink.getAttribute("href")
   }

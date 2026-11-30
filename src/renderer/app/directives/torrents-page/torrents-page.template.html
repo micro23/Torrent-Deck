@@ -94,7 +94,7 @@
                                 placeholder="Search torrents..."
                                 ng-model="filters.search"
                                 ng-change="filterBySearch()"
-                                ng-model-options="{ debounce: 150 }"
+                                ng-model-options="{ debounce: 75 }"
                             />
                             <i class="search icon" aria-hidden="true"></i>
                         </div>
@@ -132,8 +132,8 @@
             </div>
         </section>
         <ocean-instruments ng-if="$root.deckTheme === 'ocean'"></ocean-instruments>
-        <div class="main-content" limit-bind="torrentLimit">
-            <div infinite-scroll-parent="true" infinite-scroll="showMore()" infinite-scroll-distance="0.5">
+        <div class="main-content" library-window ng-class="{'is-virtual-library': libraryWindow.virtual}">
+            <div>
                 <div class="library-results" ng-if="libraryReady && hasLibraryFilters() && arrayTorrents.length">
                     <span role="status">Showing <strong>{{arrayTorrents.length}}</strong> of {{librarySize}} {{librarySize === 1 ? 'torrent' : 'torrents'}}</span>
                     <button type="button" class="library-action" ng-click="clearLibraryFilters()">Clear filters</button>
@@ -142,6 +142,7 @@
                     id="torrentTable"
                     tabindex="0"
                     aria-label="Torrents"
+                    ng-attr-aria-rowcount="{{arrayTorrents.length + 1}}"
                     ng-keydown="navigateSelection($event)"
                     ng-class="{ 'compact': settings.ui.displayCompact, 'is-sticky': settings.ui.fixedHeader }"
                     rz-table
@@ -176,19 +177,28 @@
                         </tr>
                     </thead>
                     <tbody class="zoom" ng-class="settings.ui.displaySize" torrent-body columns="$server.columns">
+                        <!-- Preserve alternating row styles when the first visible index changes. -->
+                        <tr hidden aria-hidden="true" ng-if="libraryWindow.before && libraryWindow.start % 2 === 0"></tr>
+                        <tr class="library-spacer" aria-hidden="true" ng-if="libraryWindow.before">
+                            <td ng-attr-colspan="{{($server.columns | filter:{enabled: true}).length || 1}}"
+                                ng-style="{'--library-space': libraryWindow.before + 'px'}"></td>
+                        </tr>
                         <tr
-                            ng-repeat="torrent in arrayTorrents | limitTo:torrentLimit track by torrent.id"
+                            ng-repeat="torrent in libraryWindow.rows track by torrent.id"
                             ng-class="{active: torrent.selected}"
+                            ng-attr-aria-rowindex="{{libraryWindow.start + $index + 2}}"
                             ng-attr-aria-current="{{isCurrentTorrent(torrent) ? 'true' : undefined}}"
                             ng-click="setSelected($event, torrent)"
                             ng-dblclick="openTorrentDetails(torrent)"
-                            ng-right-click="showContextMenu($event, torrent, $index)"
-                            repeat-done="renderDone"
-                            data-id="{{torrent.id | lowercase }}"
-                            data-info-hash="{{torrent.hash | lowercase }}"
-                            limit-source
+                            ng-right-click="showContextMenu($event, torrent)"
+                            data-id="{{::torrent.id | lowercase }}"
+                            data-info-hash="{{::torrent.hash | lowercase }}"
                             torrent-row
                         ></tr>
+                        <tr class="library-spacer" aria-hidden="true" ng-if="libraryWindow.after">
+                            <td ng-attr-colspan="{{($server.columns | filter:{enabled: true}).length || 1}}"
+                                ng-style="{'--library-space': libraryWindow.after + 'px'}"></td>
+                        </tr>
                     </tbody>
                 </table>
                 <section class="library-empty" ng-if="libraryReady && !connectionLost && !arrayTorrents.length">

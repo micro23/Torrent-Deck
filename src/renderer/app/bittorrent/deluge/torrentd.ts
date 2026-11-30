@@ -78,6 +78,11 @@ export class DelugeTorrent extends Torrent {
         return dateCompleted
     }
 
+    override update(other: DelugeTorrent) {
+        // A changed Deluge entry is complete and may clear optional values.
+        Object.assign(this, other, { selected: this.selected, isStarred: this.isStarred })
+    }
+
     isStatusError(): boolean {
         return this.state === "Error"
     };

@@ -228,7 +228,13 @@ export class TableAutoFitDirective implements IDirective {
         const onClick = (event: MouseEvent) => {
             if (event.target instanceof Element && event.target.closest('.rz-handle')) event.stopPropagation()
         }
-        const observer = new ResizeObserver(schedule)
+        let observedWidth = 0
+        const observer = new ResizeObserver(([entry]) => {
+            const width = entry.contentRect.width
+            if (width === observedWidth) return
+            observedWidth = width
+            schedule()
+        })
         if (table.parentElement) observer.observe(table.parentElement)
         const mutations = new MutationObserver(() => {
             schedule()

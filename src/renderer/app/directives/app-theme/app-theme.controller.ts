@@ -2,21 +2,21 @@ import { IScope } from "angular";
 import { DECK_THEME_ORDER, DECK_SPORTS_CLUBS, DECK_SPORTS_DESIGNS, DECK_CORE_THEMES } from "@shared/deck-themes";
 import type { ColorTheme, DeckThemeId, ThemePreference } from "@shared/ipc-contract";
 
-interface AppThemeScope extends IScope {
-    theme: ColorTheme;
-}
-
 export class AppThemeController {
     static $inject = ["$scope", "settingsService"];
 
-    constructor($scope: AppThemeScope, settingsService: any) {
+    constructor($scope: IScope, settingsService: any) {
         const electorrent = window.electorrent;
         let systemTheme: ColorTheme = electorrent.app.initialTheme;
         let themePreference: ThemePreference = settingsService.getAllSettings().ui.theme;
         const themeOrder = DECK_THEME_ORDER;
+        const stylesheets = document.querySelectorAll<HTMLLinkElement>("link[data-deck-base-theme]");
+        let appliedTheme: DeckThemeId | undefined;
 
         const applyTheme = () => {
             const deckTheme = themePreference === "system" ? systemTheme : themePreference;
+            if (deckTheme === appliedTheme) return;
+            appliedTheme = deckTheme;
             document.documentElement.dataset.theme = deckTheme;
             const club = DECK_SPORTS_CLUBS[deckTheme as keyof typeof DECK_SPORTS_CLUBS];
             const design = DECK_SPORTS_DESIGNS[deckTheme as keyof typeof DECK_SPORTS_DESIGNS];
@@ -25,11 +25,15 @@ export class AppThemeController {
                 deckCore: DECK_CORE_THEMES[deckTheme as keyof typeof DECK_CORE_THEMES] || null,
                 deckClub: club ? { ...club, id: deckTheme, championshipLabel: ({ Baseball: "WORLD SERIES", Basketball: "NBA", Football: "SUPER BOWL", Hockey: "STANLEY CUP" })[club.sport], lettering: design?.lettering || "serif", motif: design?.motif || "" } : null,
             });
-            $scope.theme = deckTheme === "light" || deckTheme === "dark"
+            const baseTheme = deckTheme === "light" || deckTheme === "dark"
                 ? deckTheme
                 : deckTheme === "forest" || deckTheme === "valentine" || deckTheme === "st-patricks" || deckTheme === "independence"
                     ? "light"
                     : "dark";
+            for (const stylesheet of stylesheets) {
+                const media = stylesheet.dataset.deckBaseTheme === baseTheme ? "all" : "not all";
+                if (stylesheet.media !== media) stylesheet.media = media;
+            }
         };
 
         const cycleTheme = (event: KeyboardEvent) => {
@@ -46,10 +50,13 @@ export class AppThemeController {
             const direction = event.shiftKey ? -1 : 1;
             const nextIndex = (currentIndex + direction + themeOrder.length) % themeOrder.length;
             const previousPreference = themePreference;
-            themePreference = event.key.toLowerCase() === "d" ? "darkhand" : themeOrder[nextIndex];
+            const nextPreference = event.key.toLowerCase() === "d" ? "darkhand" : themeOrder[nextIndex];
+            if (nextPreference === themePreference) return;
+            themePreference = nextPreference;
             applyTheme();
             $scope.$applyAsync();
             void settingsService.saveAllSettings({ ui: { ...settingsService.getAllSettings().ui, theme: themePreference } }).catch((error: unknown) => {
+                if (themePreference !== nextPreference) return;
                 themePreference = previousPreference;
                 applyTheme();
                 $scope.$applyAsync();

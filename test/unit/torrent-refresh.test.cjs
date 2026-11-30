@@ -10,7 +10,7 @@ function createPage() {
   const timers = new Set()
   const stored = new Map()
   const alerts = []
-  const page = { $on: (event, callback) => events.set(event, callback), $watch() {} }
+  const page = { $on: (event, callback) => events.set(event, callback), $watch() {}, $broadcast() {} }
   const root = { $on: () => () => {}, $applyAsync() {}, $emit() {} }
   const timeout = callback => { timers.add(callback); return callback }
   timeout.cancel = callback => timers.delete(callback)

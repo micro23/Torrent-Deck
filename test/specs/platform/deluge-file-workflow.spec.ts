@@ -4,7 +4,7 @@ import http from "node:http"
 import os from "node:os"
 import path from "node:path"
 import parseTorrent from "parse-torrent"
-import { $, browser } from "@wdio/globals"
+import { $, $$, browser } from "@wdio/globals"
 import { Torrent } from "../../e2e"
 import { waitForModalClose, waitForModalOpen } from "../../e2e/modal"
 import { configureSpec, getTestFixture } from "../../framework/fixture"
@@ -38,10 +38,15 @@ describe("native Deluge file workflow", function () {
         case "label.get_labels": result = []; break
         case "core.get_config_values": result = { download_location: directory }; break
         case "core.get_free_space": result = 1024 ** 4; break
-        case "web.update_ui":
+        case "web.update_ui": {
           snapshotCount++
-          result = { torrents, stats: {}, connected: true }
+          const fields = new Set<string>(rpc.params[0])
+          const snapshot = Object.fromEntries(Object.entries(torrents).map(([hash, torrent]) => [
+            hash, Object.fromEntries(Object.entries(torrent).filter(([field]) => fields.has(field))),
+          ]))
+          result = { torrents: snapshot, stats: {}, connected: true }
           break
+        }
         case "core.add_torrent_file": {
           const parsed = parseTorrent(Buffer.from(rpc.params[1], "base64"))
           torrents[parsed.infoHash] = {
@@ -280,6 +285,50 @@ describe("native Deluge file workflow", function () {
     } finally {
       await torrent.closeDetailsPanel()
       if (await torrent.isExisting()) await torrent.delete()
+    }
+  })
+
+  it("keeps a 5,000-transfer library scrollable and filters entries beyond the rendered rows", async function () {
+    this.timeout(60_000)
+    const count = 5000
+    const hashes = Array.from({ length: count }, (_, index) => (index + 1).toString(16).padStart(40, "0"))
+    for (const [index, hash] of hashes.entries()) {
+      torrents[hash] = {
+        name: index === count - 1 ? "Zebra manifest" : `Transfer ${String(index).padStart(4, "0")}${index % 2 ? " with a long source filename and supplemental materials" : ""}`,
+        state: "Paused", total_wanted: 4096, total_done: 0, time_added: 1700000000 + index,
+      }
+    }
+    const table = $("#torrentTable")
+    const rows = "#torrentTable tbody tr[data-id]"
+    const search = $("input[search]")
+    const puppeteer = await browser.getPuppeteer()
+    const page = (await puppeteer.pages()).find(page => page.url().endsWith("/index.html"))
+    if (!page) throw new Error("Electron renderer page not found")
+
+    try {
+      await eventually(() => table.getAttribute("aria-rowcount")).equals(String(count + 1))
+      assert.isBelow(await $$(rows).length, 100)
+
+      const viewport = await page.$("#page-torrents .main-content")
+      const bounds = await viewport?.boundingBox()
+      if (!bounds) throw new Error("Torrent library viewport is not visible")
+      await page.mouse.move(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2)
+      await page.mouse.wheel({ deltaY: 6000 })
+      await browser.waitUntil(async () => Number(await $(rows).getAttribute("aria-rowindex")) > 50)
+      assert.isBelow(await $$(rows).length, 100)
+
+      await search.setValue("zebra manifest")
+      await eventually(() => $(".library-results [role='status']").getText()).equals(`Showing 1 of ${count} torrents`)
+      await $(`${rows}[data-id='${hashes[count - 1]}']`).waitForDisplayed()
+
+      await $(".library-results button").click()
+      await eventually(() => $(rows).getAttribute("aria-rowindex")).equals("2")
+      await page.focus("#torrentTable")
+      await browser.keys("ArrowUp")
+      await eventually(() => $(`${rows}[aria-current='true']`).getAttribute("aria-rowindex")).equals(String(count + 1))
+      assert.isBelow(await $$(rows).length, 100)
+    } finally {
+      for (const hash of hashes) delete torrents[hash]
     }
   })
 })

@@ -15,7 +15,7 @@ import {
 } from "@renderer/app/bittorrent"
 import { CLIENT_METADATA, type ClientId, type ClientMetadata } from "@shared/client-metadata"
 
-const torrentApp = angular.module("torrentApp", ["ngResource", "ngAnimate", "rzTable", "infinite-scroll", "hc.marked", "ui.sortable"]);
+const torrentApp = angular.module("torrentApp", ["ngResource", "ngAnimate", "rzTable", "hc.marked", "ui.sortable"]);
 
 // Configure the application
 torrentApp.config(['$animateProvider', '$compileProvider', function($animateProvider, $compileProvider) {
@@ -162,8 +162,6 @@ import { TorrentSidebarSectionDirective } from "@renderer/app/directives/torrent
 torrentApp.directive("torrentSidebarSection", TorrentSidebarSectionDirective.getInstance())
 import { ToggleDirective } from "@renderer/app/directives/checkbox/checkbox.directive"
 torrentApp.directive("toggle", ToggleDirective.getInstance())
-import { RepeatDoneDirective } from "@renderer/app/directives/repeat-done/repeat-done.directive"
-torrentApp.directive("repeatDone", RepeatDoneDirective.getInstance())
 import { ModalDirective } from "@renderer/app/directives/modal/modal.directive"
 torrentApp.directive("modal", ModalDirective.getInstance())
 import { ActionHeaderDirective } from "@renderer/app/directives/action-header/action-header.directive"
@@ -194,9 +192,8 @@ import { SearchDirective } from "@renderer/app/directives/search/search.directiv
 torrentApp.directive("search", SearchDirective.getInstance())
 import { TimeDirective } from "@renderer/app/directives/time/time.directive"
 torrentApp.directive("time", TimeDirective.getInstance())
-import { LimitBindDirective, LimitSourceDirective } from "@renderer/app/directives/limit/limit.directive"
-torrentApp.directive("limitBind", LimitBindDirective.getInstance())
-torrentApp.directive("limitSource", LimitSourceDirective.getInstance())
+import { LibraryWindowDirective } from "@renderer/app/directives/torrent-table/library-window.directive"
+torrentApp.directive("libraryWindow", ["$animate", $animate => new LibraryWindowDirective($animate)])
 import { RenameServerModalDirective } from "@renderer/app/directives/rename-server-modal/rename-server-modal.directive"
 torrentApp.directive("renameServerModal", RenameServerModalDirective.getInstance())
 import { UpdateModalDirective } from "@renderer/app/directives/update-modal/update-modal.directive"
