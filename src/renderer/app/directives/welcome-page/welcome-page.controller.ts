@@ -9,21 +9,21 @@ export class WelcomePageController {
     ) {
         $scope.connecting = false;
         $scope.btclients = $btclients;
-        $scope.server = new Server();
-        function clearForm() {
-            $scope.server = new Server();
-        }
+        $scope.server = new Server("", "http");
 
         $scope.connect = () => {
+            if ($scope.connecting) return;
             $scope.connecting = true;
+            $scope.saveError = "";
 
             settingsService.saveServer($scope.server).then(() => {
                 $scope.$emit("connect:server", $scope.server, true);
-                clearForm();
-            }).catch((err: unknown) => {
-                console.error(err);
+                $scope.server = new Server("", "http");
+            }).catch(() => {
+                $scope.saveError = "Couldn’t save this server. Check that Torrent-Deck can write its settings, then try again.";
             }).finally(() => {
                 $scope.connecting = false;
+                $scope.$applyAsync();
             });
         };
 

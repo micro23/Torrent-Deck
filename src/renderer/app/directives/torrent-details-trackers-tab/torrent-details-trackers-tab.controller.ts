@@ -39,6 +39,7 @@ export class TorrentDetailsTrackersTabController {
   private sortKey: keyof BittorrentTorrentDetailsTracker = "url"
   private sortDescending = false
   private requestId = 0
+  private destroyed = false
   private torrentId?: string
   private trackerToEdit?: BittorrentTorrentDetailsTracker
   private trackerToRemove?: BittorrentTorrentDetailsTracker
@@ -73,7 +74,9 @@ export class TorrentDetailsTrackersTabController {
     this.scope.$watch(() => this.scope.trackers, () => this.sortTrackers())
     this.scope.$watchGroup(
       [() => this.scope.torrent, () => this.scope.refresh],
-      () => { void this.load() },
+      () => {
+        if (!this.scope.loading && !this.scope.saving) void this.load()
+      },
     )
     this.scope.$watchGroup(
       [
@@ -84,6 +87,7 @@ export class TorrentDetailsTrackersTabController {
     )
     const addTrackerListener = this.scope.$on("torrentDetailsTrackers:add", () => this.openAddTracker())
     this.scope.$on("$destroy", () => {
+      this.destroyed = true
       this.requestId += 1
       addTrackerListener()
     })
@@ -160,6 +164,7 @@ export class TorrentDetailsTrackersTabController {
       this.scope.mutationError = null
       if (this.trackerToEdit) await client.editTorrentTracker(torrent, this.trackerToEdit.url, url)
       else await client.addTorrentTracker(torrent, url)
+      if (this.destroyed) return
       this.closeTrackerModal()
       await this.load()
     } catch (err: any) {
@@ -180,6 +185,7 @@ export class TorrentDetailsTrackersTabController {
       this.scope.saving = true
       this.scope.mutationError = null
       await client.removeTorrentTracker(torrent, tracker.url)
+      if (this.destroyed) return
       this.closeRemoveModal()
       await this.load()
     } catch (err: any) {
@@ -212,17 +218,17 @@ export class TorrentDetailsTrackersTabController {
         throw new Error("No torrent client is connected")
       }
       const data = await client.getTorrentDetailsTrackers(torrent)
-      if (requestId !== this.requestId || this.scope.torrent !== torrent) {
+      if (requestId !== this.requestId || this.scope.torrent?.id !== torrent.id) {
         return
       }
       this.scope.trackers = data?.items || []
       this.scope.loaded = true
     } catch (err) {
-      if (requestId === this.requestId && this.scope.torrent === torrent && !this.scope.loaded) {
+      if (requestId === this.requestId && this.scope.torrent?.id === torrent.id && !this.scope.loaded) {
         this.scope.error = err && err.message ? err.message : "Failed to load torrent trackers"
       }
     } finally {
-      if (requestId === this.requestId && this.scope.torrent === torrent) {
+      if (requestId === this.requestId && this.scope.torrent?.id === torrent.id) {
         this.scope.loading = false
         this.scope.$evalAsync()
       }

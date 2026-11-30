@@ -19,8 +19,8 @@ export class DragAndDropDirective implements IDirective {
 
     private notifyInvalidFiles() {
         this.$rootScope.$emit("notification", {
-            title: "Oopsy Daisy!",
-            message: "Seems like you chose an incorrect file type!",
+            title: "No torrent files found",
+            message: "Drop files with the .torrent extension to add them.",
             type: "negative",
         });
     }
@@ -69,6 +69,7 @@ export class DragAndDropDirective implements IDirective {
         };
 
         const onDragEnter = (event: JQuery.TriggeredEvent) => {
+            if (!(event.originalEvent as DragEvent)?.dataTransfer?.types.includes("Files")) return;
             dragging += 1;
             this.$rootScope.$emit("show:draganddrop", true);
             event.stopPropagation();
@@ -77,6 +78,7 @@ export class DragAndDropDirective implements IDirective {
         };
 
         const onDragLeave = (event: JQuery.TriggeredEvent) => {
+            if (!dragging) return;
             dragging -= 1;
 
             if (dragging === 0) {

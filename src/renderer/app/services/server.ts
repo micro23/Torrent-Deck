@@ -242,10 +242,6 @@ export const serverService = ['$q', 'notificationService', '$bittorrent', '$btcl
             } else {
                 this.path = "/"
             }
-            const defaultPort = $btclients[this.client]?.defaultPort
-            if (defaultPort) {
-                this.port = defaultPort
-            }
         };
 
         Server.prototype.connect = function() {

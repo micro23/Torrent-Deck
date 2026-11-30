@@ -114,6 +114,7 @@ describe("settings", function () {
     const nextName = `Renamed ${Date.now()}`
     await this.app.renameSettingsServer(0, nextName)
     assert.equal(await this.app.getRenameSettingsServerValue(0), nextName)
+    assert.equal((await this.app.getSettingsServerNames())[0], nextName)
 
     await this.app.settingsSave()
     await this.app.torrentsPageIsVisible()
@@ -123,6 +124,7 @@ describe("settings", function () {
     await this.app.openSettings()
     await this.app.settingsGotoTab("servers")
     assert.equal(await this.app.getStoredServerName(0), nextName)
+    assert.equal((await this.app.getSettingsServerNames())[0], nextName)
   })
 
   it("can toggle background tray mode", async function () {

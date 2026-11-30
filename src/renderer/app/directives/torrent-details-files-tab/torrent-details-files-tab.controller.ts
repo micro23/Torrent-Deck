@@ -58,6 +58,7 @@ export class TorrentDetailsFilesTabController {
   private fileSortDescending = false;
   private readonly collapsedFolders = new Set<string>();
   private requestId = 0;
+  private destroyed = false;
   private torrentId?: string;
 
   constructor(
@@ -83,14 +84,15 @@ export class TorrentDetailsFilesTabController {
           file.wanted = file.wanted !== false;
           file.priorityId = this.priorityForFile(file)?.id;
         });
-        this.scope.selectionError = null;
         this.loadSortingSettings();
         this.sortFiles();
       },
     );
     this.scope.$watchGroup(
       [() => this.scope.torrent, () => this.scope.refresh],
-      () => { void this.load(); },
+      () => {
+        if (!this.scope.loading && !this.scope.selectionUpdating) void this.load();
+      },
     );
     this.scope.$watchGroup(
       [
@@ -99,7 +101,10 @@ export class TorrentDetailsFilesTabController {
       ],
       () => this.configureResize(),
     );
-    this.scope.$on("$destroy", () => { this.requestId += 1; });
+    this.scope.$on("$destroy", () => {
+      this.destroyed = true;
+      this.requestId += 1;
+    });
   }
 
   canSelectFiles() {
@@ -341,16 +346,17 @@ export class TorrentDetailsFilesTabController {
 
     const previous = files.map((file) => ({ file, wanted: file.wanted }));
     files.forEach((file) => { file.wanted = wanted; });
+    this.requestId += 1;
+    this.scope.loading = false;
     this.scope.selectionUpdating = true;
     this.scope.selectionError = null;
     this.sortFiles();
 
     try {
       await client.setTorrentFileSelection(torrent, files.map((file) => ({ ...file, wanted })));
-      if (this.scope.torrent === torrent) {
-        await this.load();
-      }
+      await this.load();
     } catch (err) {
+      if (this.destroyed) return;
       previous.forEach((entry) => { entry.file.wanted = entry.wanted; });
       this.scope.selectionError = err && err.message ? err.message : "Failed to update file selection";
       this.sortFiles();
@@ -370,7 +376,7 @@ export class TorrentDetailsFilesTabController {
     const previous = files.map((file) => ({
       file,
       priority: file.priority,
-      priorityId: file.priorityId,
+      priorityId: this.priorityForFile(file)?.id,
       wanted: file.wanted,
     }));
     files.forEach((file) => {
@@ -378,6 +384,8 @@ export class TorrentDetailsFilesTabController {
       file.priorityId = priority.id;
       file.wanted = priority.wanted;
     });
+    this.requestId += 1;
+    this.scope.loading = false;
     this.scope.selectionUpdating = true;
     this.scope.selectionError = null;
     this.sortFiles();
@@ -385,6 +393,7 @@ export class TorrentDetailsFilesTabController {
     try {
       await client.setTorrentFilePriority(torrent, files, priority);
     } catch (err) {
+      if (this.destroyed) return;
       previous.forEach((entry) => {
         entry.file.priority = entry.priority;
         entry.file.priorityId = entry.priorityId;
@@ -405,7 +414,7 @@ export class TorrentDetailsFilesTabController {
 
   private async load() {
     const torrent = this.scope.torrent;
-    if (!torrent) {
+    if (!torrent || this.destroyed) {
       return;
     }
 
@@ -426,17 +435,17 @@ export class TorrentDetailsFilesTabController {
         throw new Error("No torrent client is connected");
       }
       const data = await client.getTorrentDetailsFiles(torrent);
-      if (requestId !== this.requestId || this.scope.torrent !== torrent) {
+      if (requestId !== this.requestId || this.scope.torrent?.id !== torrent.id) {
         return;
       }
       this.scope.files = data || { columns: [], items: [] };
       this.scope.loaded = true;
     } catch (err) {
-      if (requestId === this.requestId && this.scope.torrent === torrent && !this.scope.loaded) {
+      if (requestId === this.requestId && this.scope.torrent?.id === torrent.id && !this.scope.loaded) {
         this.scope.error = err && err.message ? err.message : "Failed to load torrent files";
       }
     } finally {
-      if (requestId === this.requestId && this.scope.torrent === torrent) {
+      if (requestId === this.requestId && this.scope.torrent?.id === torrent.id) {
         this.scope.loading = false;
         this.scope.$evalAsync();
       }

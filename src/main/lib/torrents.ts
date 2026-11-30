@@ -112,8 +112,8 @@ export async function readFiles(filepaths: string[], askUploadOptions: boolean) 
 
     if (torrents.length === 0) {
         notify({
-            title: 'Oopsy Daisy!',
-            message: 'Seems like you chose an incorrect file type!',
+            title: 'No torrent files selected',
+            message: 'Choose a file with the .torrent extension.',
             type: 'negative',
         })
         return []
