@@ -1,6 +1,6 @@
 # Changes since the Electorrent fork
 
-## 2.19.28 — dashboards and themes at desktop and compact sizes
+## 2.19.29 — dashboards and themes at desktop and compact sizes
 
 - Keep search and transfer controls in reach when the window gets narrow. Compact telemetry and smaller sidebars leave more room for torrent rows.
 - Give torrent names more room in narrow tables, shorten column headings, and keep the select-all checkbox clear of the heading text.
