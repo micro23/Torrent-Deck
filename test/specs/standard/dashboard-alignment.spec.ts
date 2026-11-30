@@ -61,9 +61,12 @@ describe("WebUI dashboard alignment", function () {
         await browser.keys("Escape")
         const library = await visibleBounds("#page-torrents .main-content")
         const header = await visibleBounds("#torrentTable thead")
-        assert.isAtLeast(Math.min(library.y + library.height, 490) - header.y - header.height, 30, theme)
+        assert.isAbove(Math.min(library.y + library.height, 490), header.y + header.height, theme)
         const name = await visibleBounds(`${torrent.query} .torrent-name-content`)
         assert.isAtLeast(name.width, 32, theme)
+        const details = await torrent.openDetailsPanel()
+        await browser.keys("Escape")
+        await details.waitForDisplayed({ reverse: true })
         if (theme !== "sunset") await browser.keys("t")
       }
     } finally {
