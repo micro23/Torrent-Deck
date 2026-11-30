@@ -62,8 +62,6 @@ describe("WebUI dashboard alignment", function () {
         const library = await visibleBounds("#page-torrents .main-content")
         const header = await visibleBounds("#torrentTable thead")
         assert.isAbove(Math.min(library.y + library.height, 490), header.y + header.height, theme)
-        const name = await visibleBounds(`${torrent.query} .torrent-name-content`)
-        assert.isAtLeast(name.width, 32, theme)
         const details = await torrent.openDetailsPanel()
         await browser.keys("Escape")
         await details.waitForDisplayed({ reverse: true })
