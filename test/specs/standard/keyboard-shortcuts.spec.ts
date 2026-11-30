@@ -3,6 +3,7 @@ import magnet from "magnet-uri"
 import parseTorrent from "parse-torrent"
 import { $, browser } from "@wdio/globals"
 import * as e2e from "../../e2e"
+import { eventually } from "../../e2e/eventually"
 import { visibleBounds } from "../../e2e/geometry"
 import { createTorrentFile } from "../../torrent"
 import { configureSpec, createUniqueLabel, getTestFixture, requireFeature } from "../../framework/fixture"
@@ -99,8 +100,10 @@ describe("keyboard shortcuts", function () {
       await page.setViewport({ width: 620, height: 490 })
       await $("[data-role='paste-torrent-link']").click()
       await this.app.uploadTorrentModalVisible()
-      const footer = await visibleBounds("#uploadTorrentModal > .actions button[type='submit']")
-      if (footer.y + footer.height > 490) throw new Error("Add Torrent is below the compact viewport")
+      await eventually(async () => {
+        const footer = await visibleBounds("#uploadTorrentModal > .actions button[type='submit']")
+        return footer.y + footer.height
+      }).satisfies("fit the Add Torrent button within the 490 px viewport", bottom => bottom <= 490)
       if (await transfer.isExisting()) throw new Error("The clipboard transfer was added before review")
       await $("#uploadTorrentModal > .actions .black.button").click()
     } finally {

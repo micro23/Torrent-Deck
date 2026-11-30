@@ -16,7 +16,8 @@
 
 @media (max-height: 680px) {
     #uploadTorrentModal.ui.modal > .content {
-        max-height: calc(100dvh - 9rem);
+        // Reserve the modal's vertical margins, heading, and two-line footer.
+        max-height: calc(100dvh - 13rem);
         overflow-y: auto;
         overscroll-behavior: contain;
         padding-block: .7rem;
