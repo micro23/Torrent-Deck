@@ -2,6 +2,7 @@ import { App } from "./e2e_app"
 import { ClickOptions } from "webdriverio";
 import { browser, $, $$ } from '@wdio/globals'
 import { eventually } from "./eventually"
+import { clickVisibleElement } from "./geometry"
 import { waitForModalClose, waitForModalOpen } from "./modal"
 
 export type ColumnName = "statusMessage" | "decodedName" | "size" | "downloadSpeed" | "uploadSpeed" | "uploaded" | "downloadLimit" | "uploadLimit" | "percent" | "label" | "dateAdded" | "dateCompleted" | "peersConnected" | "seedsConnected" | "torrentQueueOrder" | "eta" | "ratio" | "ratioLimit"
@@ -149,7 +150,7 @@ export class Torrent {
   }
 
   async openDetailsPanel() {
-    await this.clickContextMenu("details")
+    await clickVisibleElement(`${this.query} .torrent-details-trigger`)
 
     const panel = $("[data-role='torrent-details-panel']")
     await panel.waitForDisplayed({ timeout: this.timeout })
@@ -388,18 +389,11 @@ export class Torrent {
     await eventually(() => checkbox.getAttribute("aria-pressed")).equals("true")
   }
 
-  async openContextMenu(options: Partial<ClickOptions> = { button: "right" }) {
-    // Scroll the clickable name into view; centering a wide row can hide it.
-    const elem = $(this.query).$("[data-col=decodedName] .torrent-name-content")
-    await elem.waitForExist()
-    await elem.waitForDisplayed()
-    await elem.scrollIntoView({ block: "center", inline: "center" })
-    await elem.moveTo()
-
+  async openContextMenu({ x = 0, y = 0 }: Partial<ClickOptions> = {}) {
     const parentWindow = await browser.getWindowHandle()
     for (let attempt = 0; attempt < 3; attempt++) {
       const existingWindowHandles = new Set(await browser.getWindowHandles())
-      await elem.click(options)
+      await clickVisibleElement(`${this.query} [data-col="decodedName"] .torrent-name-content`, "right", { x, y })
       try {
         const contextMenuWindow = await browser.waitUntil(async () => {
           const handles = await browser.getWindowHandles()

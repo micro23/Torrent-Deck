@@ -11,7 +11,7 @@ const TORRENT_PAGE_FAILURE_TEST_TIMEOUT = HTTP_REQUEST_TIMEOUT + CONNECT_FAILURE
 const CONNECT_FAILURE_TEST_TIMEOUT = CONNECT_FAILURE_TIMEOUT + CONNECT_FAILURE_BUFFER + 10 * 1000
 const CONNECTION_SPEC_TIMEOUT = Math.max(CONNECT_FAILURE_TEST_TIMEOUT, TORRENT_PAGE_FAILURE_TEST_TIMEOUT)
 
-const { assert } = chai
+const assert: Chai.AssertStatic = chai.assert
 const fixture = getTestFixture()
 const client = fixture.client
 const backend = fixture.backend
@@ -66,6 +66,25 @@ describe("connection", function () {
 
 describe("connection authentication", function () {
   configureSpec({ login: false })
+
+  it("requires a host and client and keeps the custom port when restoring the path", async function () {
+    await this.app.welcomePageIsVisible()
+    const submit = $("#connection-submit")
+    assert.isFalse(await submit.isEnabled())
+    const port = $("#connection-port")
+    await $("#connection-host").setValue(client.host)
+    await port.setValue("48123")
+    assert.isFalse(await submit.isEnabled(), "a client is still required")
+    await $("#connection-client").click()
+    await $(`#connection-client-${client.clientId}`).click()
+    await submit.waitForEnabled()
+    const path = $("#connection-path")
+    const defaultPath = await path.getValue()
+    await path.setValue("/temporary-path")
+    await $("button[aria-label='Restore the client’s default path']").click()
+    await eventually(() => path.getValue()).equals(defaultPath)
+    assert.equal(await port.getValue(), "48123")
+  })
 
   it("shows a connection problem when username and password are wrong", async function () {
     this.timeout(15 * 1000)

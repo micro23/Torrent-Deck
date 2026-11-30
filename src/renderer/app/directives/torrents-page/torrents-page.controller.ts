@@ -70,6 +70,7 @@ export class TorrentsPageController {
         $scope.statusCounts = {};
         $scope.totalDownloadSpeed = 0;
         $scope.librarySize = 0;
+        $scope.libraryReady = false;
         $scope.totalUploadSpeed = 0;
         $scope.totalDownloaded = 0;
         $scope.totalUploaded = 0;
@@ -201,7 +202,6 @@ export class TorrentsPageController {
         $scope.filters = {
             status: "all",
             search: "",
-            options: { debounce: 150 },
         };
 
         const fuseOptions = {
@@ -339,7 +339,6 @@ export class TorrentsPageController {
             $scope.uploadChart = "";
             $scope.oceanLibrary = summarizeOceanLibrary([]);
             $scope.oceanTrace = getOceanTrace([], []);
-            initialSnapshotRendered = false;
             $scope.sessionStats = {};
             $scope.freeDiskSpace = null;
             $scope.connectionLost = false;
@@ -463,6 +462,7 @@ export class TorrentsPageController {
         function getCurrentDetailsTorrent() {
             return detailsTorrent;
         }
+        $scope.isCurrentTorrent = (torrent: any) => torrent === detailsTorrent;
 
         function syncDetailsPanel() {
             if (detailsTorrent) {
@@ -682,6 +682,7 @@ export class TorrentsPageController {
             $scope.torrents = {};
             $scope.arrayTorrents = [];
             $scope.librarySize = 0;
+            $scope.libraryReady = false;
             $scope.statusCounts = {};
             setLabels([]);
             if ($rootScope.$server?.id) {
@@ -790,40 +791,37 @@ export class TorrentsPageController {
             scheduleSlowConnectionTimer(serverId);
         }
 
-        $scope.filterByStatus = (status: string) => {
+        function applyLibraryFilters() {
             deselectAll();
             detailsTorrent = null;
-            $scope.filters.status = status;
             $scope.torrentLimit = LIMIT;
             refreshTorrents();
             syncDetailsPanel();
+        }
+
+        $scope.filterByStatus = (status: string) => {
+            $scope.filters.status = status;
+            applyLibraryFilters();
         };
 
-        $scope.filterBySearch = () => {
-            $scope.isSearching = true;
-            deselectAll();
-            detailsTorrent = null;
-            $scope.torrentLimit = LIMIT;
-            refreshTorrents();
-            syncDetailsPanel();
-        };
+        $scope.filterBySearch = applyLibraryFilters;
 
         $scope.filterByLabel = (label?: string) => {
-            deselectAll();
-            detailsTorrent = null;
             $scope.filters.label = label;
-            $scope.torrentLimit = LIMIT;
-            refreshTorrents();
-            syncDetailsPanel();
+            applyLibraryFilters();
         };
 
         $scope.filterByTracker = (tracker?: string) => {
-            deselectAll();
-            detailsTorrent = null;
             $scope.filters.tracker = tracker;
-            $scope.torrentLimit = LIMIT;
-            refreshTorrents();
-            syncDetailsPanel();
+            applyLibraryFilters();
+        };
+
+        $scope.hasLibraryFilters = () => Boolean($scope.filters.search || $scope.filters.label || $scope.filters.tracker || $scope.filters.status !== "all");
+        $scope.clearLibraryFilters = () => {
+            $scope.torrentSearch.query.$rollbackViewValue();
+            Object.assign($scope.filters, { search: "", status: "all", label: undefined, tracker: undefined });
+            applyLibraryFilters();
+            $rootScope.$broadcast("search:torrent");
         };
 
         $scope.showContextMenu = (event: Event, torrent: any) => {
@@ -836,7 +834,7 @@ export class TorrentsPageController {
         };
         $scope.openDetailsFromButton = (event: MouseEvent, torrent: any) => {
             event.stopPropagation();
-            openTorrentDetails(torrent);
+            $scope.setSelected(event, torrent);
         };
 
         $scope.noneSelected = () => {
@@ -887,36 +885,36 @@ export class TorrentsPageController {
         };
 
         $scope.navigateSelection = (event: KeyboardEvent) => {
-            if ((event.key !== "ArrowUp" && event.key !== "ArrowDown") || $scope.arrayTorrents.length === 0) {
+            if (event.target !== event.currentTarget || (event.key !== "ArrowUp" && event.key !== "ArrowDown") || $scope.arrayTorrents.length === 0) {
                 return;
             }
 
             event.preventDefault();
             const direction = event.key === "ArrowUp" ? -1 : 1;
-            const selectedIndexes = $scope.arrayTorrents.reduce((indexes: number[], torrent: any, index: number) => {
-                if (torrent.selected) {
-                    indexes.push(index);
-                }
-                return indexes;
-            }, []);
-            const currentIndex = selectedIndexes.length === 0
-                ? (direction < 0 ? $scope.arrayTorrents.length : -1)
-                : (direction < 0 ? Math.min(...selectedIndexes) : Math.max(...selectedIndexes));
+            const torrents = $scope.arrayTorrents;
+            let currentIndex = torrents.indexOf(detailsTorrent);
+            // Start a keyboard range from the edge of an existing checkbox selection.
+            if (event.shiftKey && selected.length) {
+                currentIndex = direction < 0 ? torrents.findIndex((torrent: any) => torrent.selected)
+                    : torrents.findLastIndex((torrent: any) => torrent.selected);
+            }
+            if (currentIndex < 0 && direction < 0) currentIndex = torrents.length;
             const targetIndex = Math.max(0, Math.min(currentIndex + direction, $scope.arrayTorrents.length - 1));
             const target = $scope.arrayTorrents[targetIndex];
 
-            if (event.shiftKey && selectedIndexes.length > 0) {
-                if (!target.selected) {
-                    target.selected = true;
-                    selected.push(target);
-                    syncDetailsPanel();
+            if (event.shiftKey) {
+                for (const torrent of [torrents[currentIndex], target]) {
+                    if (torrent && !torrent.selected) {
+                        torrent.selected = true;
+                        selected.push(torrent);
+                    }
                 }
-            } else {
-                openTorrentDetails(target);
+                syncSelectedTorrents();
             }
+            openTorrentDetails(target);
             $scope.torrentLimit = Math.max($scope.torrentLimit, targetIndex + 1);
             $timeout(() => {
-                document.querySelector<HTMLElement>(`#torrentTable tbody tr[data-id="${target.id.toLowerCase()}"]`)
+                document.querySelector<HTMLElement>(`#torrentTable tbody tr[data-id="${CSS.escape(String(target.id).toLowerCase())}"]`)
                     ?.scrollIntoView({ block: "nearest" });
             });
         };
@@ -1137,7 +1135,6 @@ export class TorrentsPageController {
             torrents = torrents.filter(torrentFilter());
             torrents = fuzzySearch(torrents);
             torrents = torrents.sort(torrentSorter());
-            $scope.isSearching = false;
             $scope.arrayTorrents = torrents;
             if (selected.length > 0) {
                 const visibleIds = new Set(torrents.map(torrent => torrent.id));
@@ -1208,8 +1205,6 @@ export class TorrentsPageController {
             }
         }
 
-        let initialSnapshotRendered = false;
-
         $scope.update = (fullupdate?: boolean) => {
             if (activeRefresh) {
                 if (!fullupdate) return queuedFullRefresh || activeRefresh;
@@ -1278,8 +1273,8 @@ export class TorrentsPageController {
                 // Do not rely solely on ngRepeat's repeat-done callback to
                 // remove the app-shell loading overlay. Some client responses
                 // update the torrent list without causing that callback to run.
-                if (!initialSnapshotRendered) {
-                    initialSnapshotRendered = true;
+                if (!$scope.libraryReady) {
+                    $scope.libraryReady = true;
                     $scope.renderDone();
                 }
             }).catch((err: unknown) => {

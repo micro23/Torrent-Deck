@@ -117,6 +117,30 @@ describe("torrent details", function () {
     await torrent.closeDetailsPanel()
   })
 
+  it("navigates the detail tabs with the keyboard and returns focus to the library", async function () {
+    const panel = await torrent.openDetailsPanel()
+    const info = panel.$("[data-role='torrent-details-tab-info']")
+    const files = panel.$("[data-role='torrent-details-tab-files']")
+    const visibleTabs = await panel.$$("[role='tab']")
+    const last = visibleTabs[(await visibleTabs.length) - 1]
+
+    try {
+      await info.click()
+      await browser.keys("ArrowRight")
+      await eventually(() => files.getAttribute("aria-selected")).equals("true")
+      ;(await files.isFocused()).should.equal(true)
+      await browser.keys("End")
+      await eventually(() => last.getAttribute("aria-selected")).equals("true")
+      await browser.keys("ArrowRight")
+      await eventually(() => info.getAttribute("aria-selected")).equals("true")
+      await browser.keys("Escape")
+      await panel.waitForDisplayed({ reverse: true })
+      ;(await $("#torrentTable").isFocused()).should.equal(true)
+    } finally {
+      if (await panel.isDisplayed()) await torrent.closeDetailsPanel()
+    }
+  })
+
   it("keeps all details tabs populated when switching between bottom and right", async function () {
     this.timeout(90_000)
     const features = getTestFixture().client.features

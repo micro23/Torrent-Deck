@@ -11,13 +11,18 @@ interface UploadFileTreeNode {
     children: UploadFileTreeNode[]
     selected: boolean
     partial: boolean
+    collapsed?: boolean
 }
 
 export class TorrentUploadFileSelectionController {
     static $inject = ["$scope"]
 
     visibleFileTree: UploadFileTreeNode[] = []
+    totalFiles = 0
+    selectedFiles = 0
+    selectedBytes = 0
     private fileTree: UploadFileTreeNode[] = []
+    private fileNodes: UploadFileTreeNode[] = []
 
     constructor(private readonly scope: TorrentUploadFileSelectionScope) {
         scope.$watch(() => scope.files, () => this.refreshFiles())
@@ -28,16 +33,21 @@ export class TorrentUploadFileSelectionController {
         this.emitSelection()
     }
 
-    private refreshFiles() {
-        if (!this.scope.files?.length) {
-            this.fileTree = []
-            this.visibleFileTree = []
-            this.scope.onSelectionChange({ selection: undefined })
-            return
-        }
+    selectAll(selected: boolean) {
+        this.fileTree.forEach(node => this.setNodeSelection(node, selected))
+        this.emitSelection()
+    }
 
-        this.fileTree = this.buildFileTree(this.scope.files)
+    toggleFolder(node: UploadFileTreeNode) {
+        node.collapsed = !node.collapsed
         this.visibleFileTree = this.flattenFileTree(this.fileTree)
+    }
+
+    private refreshFiles() {
+        this.fileTree = this.buildFileTree(this.scope.files || [])
+        this.visibleFileTree = this.flattenFileTree(this.fileTree)
+        this.fileNodes = this.visibleFileTree.filter(node => node.fileIndex !== undefined)
+        this.totalFiles = this.fileNodes.length
         this.emitSelection()
     }
 
@@ -89,12 +99,11 @@ export class TorrentUploadFileSelectionController {
             })
         })
 
-        this.refreshFolderState(roots)
         return roots
     }
 
     private flattenFileTree(nodes: UploadFileTreeNode[]): UploadFileTreeNode[] {
-        return nodes.flatMap((node) => [node, ...this.flattenFileTree(node.children)])
+        return nodes.flatMap(node => node.collapsed ? [node] : [node, ...this.flattenFileTree(node.children)])
     }
 
     private setNodeSelection(node: UploadFileTreeNode, selected: boolean) {
@@ -120,20 +129,25 @@ export class TorrentUploadFileSelectionController {
 
     private emitSelection() {
         this.refreshFolderState(this.fileTree)
-        const selection = this.visibleFileTree
-            .filter((node) => node.fileIndex !== undefined)
-            .map((node): BittorrentFileSelection => ({
-                index: node.fileIndex!,
-                path: node.path,
-                name: node.name,
-                size: node.size,
-                wanted: node.selected,
-            }))
-
-        if (selection.every((file) => file.wanted)) {
+        this.selectedFiles = 0
+        this.selectedBytes = 0
+        for (const file of this.fileNodes) {
+            if (file.selected) {
+                this.selectedFiles++
+                this.selectedBytes += file.size
+            }
+        }
+        if (this.selectedFiles === this.totalFiles) {
             this.scope.onSelectionChange({ selection: undefined })
             return
         }
+        const selection = this.fileNodes.map((node): BittorrentFileSelection => ({
+            index: node.fileIndex!,
+            path: node.path,
+            name: node.name,
+            size: node.size,
+            wanted: node.selected,
+        }))
         for (const [index, file] of (this.scope.files || []).entries()) {
             if (file.padding) selection.push({ index, path: file.path, name: file.name, size: 0, wanted: false })
         }

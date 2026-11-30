@@ -1,5 +1,13 @@
 # Changes since the Electorrent fork
 
+## 2.19.27 — library navigation and file review
+
+- The library shows a filtered result count and offers a way to clear filters when nothing matches. Browse transfers with the arrow keys while keeping bulk selections intact.
+- Darkhand keeps torrent rows visible in compact windows, with the dashboard statistics accessible by scrolling.
+- The connection form labels its fields, supplies Deluge’s default port, and keeps custom ports when resetting a path. Saved servers display their chosen names.
+- The Files view in Add Torrent shows the selected file count and download size. Collapse folders, select all, or clear the selection before submitting. Clipboard links tolerate surrounding whitespace.
+- Move between torrents with the same details tab open. Detail tabs support arrow keys, Home, and End. Slow detail requests can finish while the library continues refreshing.
+
 ## 2.19.26 — Deluge Deck dashboard redesigns
 
 - Rebuild Midnight around the brass observatory dial, a right-hand navigation rail, and session telemetry below the torrent list.

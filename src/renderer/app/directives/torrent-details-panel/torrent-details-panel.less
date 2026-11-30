@@ -24,6 +24,23 @@ torrent-details-panel {
         cursor: ns-resize;
     }
 
+    .torrent-details-heading {
+        display: flex;
+        flex: 0 0 auto;
+        align-items: center;
+        gap: .5rem;
+        min-width: 0;
+        margin: 0;
+        padding: .65rem .85rem .45rem;
+        background: var(--surface-2, @pageForeground);
+        color: var(--text, @textColor);
+        font-size: 1rem;
+        line-height: 1.35;
+
+        .icon { margin: 0; color: var(--cyan, @primaryColor); }
+        span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    }
+
     .ui.top.attached.tabular.menu.torrent-details-tabs {
         flex: 0 0 auto;
         margin: 0;
@@ -31,7 +48,16 @@ torrent-details-panel {
         max-height: 2.5rem;
         border-bottom: 1px solid @borderColor;
 
-        > .item {
+        button.item {
+            font: inherit;
+            cursor: pointer;
+
+            &:focus-visible { outline: 2px solid var(--cyan, @primaryColor); outline-offset: -3px; }
+        }
+
+        .torrent-details-tab-list { display: flex; }
+
+        .torrent-details-tab-list > .item {
             padding: .15rem .75rem;
 
             &.active {
@@ -40,7 +66,7 @@ torrent-details-panel {
             }
         }
 
-        > .item > .icon { margin-right: .4rem; }
+        .torrent-details-tab-list > .item > .icon { margin-right: .4rem; }
         > .right.menu > .item > .icon { margin: 0; }
 
         > .right.menu {
@@ -114,17 +140,7 @@ torrent-details-panel {
         thead th[data-col='path'] { width: 360px; }
     }
 
-    .torrent-details-scroll-hint {
-        display: none;
-        flex: 0 0 auto;
-        padding: .5rem .75rem;
-        color: var(--muted, @mutedTextColor);
-        font-size: .85rem;
-        border-top: 1px solid var(--line, @borderColor);
-    }
-
     @container (max-width: 600px) {
-        .torrent-details-scroll-hint { display: none; }
         // A pinned actions column would cover part of the URL at this width.
         .torrent-details-table-content > .ui.torrent.table .torrent-details-tracker-actions {
             position: static;
@@ -164,7 +180,7 @@ torrent-details-panel {
     @container (max-width: 480px) {
         .torrent-details-add-tracker-label { display: none; }
         .ui.top.attached.tabular.menu.torrent-details-tabs {
-            > .item { padding-right: .5rem; padding-left: .5rem; }
+            .torrent-details-tab-list > .item { padding-right: .5rem; padding-left: .5rem; }
             > .right.menu > .torrent-details-add-tracker > .icon { margin: 0; }
         }
     }

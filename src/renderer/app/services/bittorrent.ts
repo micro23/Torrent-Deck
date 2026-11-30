@@ -37,22 +37,15 @@ export const bittorrentService = ['$rootScope', '$injector', '$btclients', 'noti
     }
 
     this.uploadFromClipboard = async function(askUploadOptions: boolean) {
-        const magnet = await electorrent.clipboard.readText();
-
-        const protocol = ['magnet', 'http'];
-
-        const supported = protocol.some(function(protocol) {
-            return magnet.startsWith(protocol);
-        })
-
-        if (!supported) {
-            $notify.alert('Wait a minute?', 'Your clipboard doesn\'t contain a magnet link');
+        const uri = (await electorrent.clipboard.readText()).trim();
+        if (!/^(?:magnet:\?[^\s]+|https?:\/\/[^\s]+)$/i.test(uri)) {
+            $notify.alert('No torrent link found', 'Copy a magnet link or an HTTP or HTTPS torrent URL, then paste again.');
             return;
         }
 
         const link: PendingTorrentUploadLink = {
             type: 'link',
-            uri: magnet
+            uri
         }
 
         $rootScope.$broadcast('torrents:add', link, askUploadOptions)

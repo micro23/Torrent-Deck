@@ -326,7 +326,7 @@ export class App {
     }
 
     for (const fileIndex of options?.disabledFileIndexes || []) {
-      const filesTab = modal.$("a=Files")
+      const filesTab = modal.$("button=Files")
       await filesTab.waitForDisplayed()
       await filesTab.click()
       const fileCheckbox = modal.$(`#upload-file-cb-file-${fileIndex}`)

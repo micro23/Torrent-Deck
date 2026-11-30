@@ -17,6 +17,8 @@ describe("native Deluge file workflow", function () {
   const torrents: Record<string, Record<string, unknown>> = {}
   let directory: string
   const trackerUrl = "https://tracker.example/announce"
+  let snapshotCount = 0
+  let beforeStatusResponse: ((hash: string, fields: string[]) => Promise<void>) | undefined
   let trackerWrites = 0
   let failNextTrackerWrite = false
   // A local Deluge protocol fixture keeps native Windows/macOS checks independent
@@ -36,7 +38,10 @@ describe("native Deluge file workflow", function () {
         case "label.get_labels": result = []; break
         case "core.get_config_values": result = { download_location: directory }; break
         case "core.get_free_space": result = 1024 ** 4; break
-        case "web.update_ui": result = { torrents, stats: {}, connected: true }; break
+        case "web.update_ui":
+          snapshotCount++
+          result = { torrents, stats: {}, connected: true }
+          break
         case "core.add_torrent_file": {
           const parsed = parseTorrent(Buffer.from(rpc.params[1], "base64"))
           torrents[parsed.infoHash] = {
@@ -51,7 +56,10 @@ describe("native Deluge file workflow", function () {
           break
         }
         case "core.remove_torrent": delete torrents[rpc.params[0]]; result = true; break
-        case "web.get_torrent_status": result = torrents[rpc.params[0]]; break
+        case "web.get_torrent_status":
+          await beforeStatusResponse?.(rpc.params[0], rpc.params[1])
+          result = torrents[rpc.params[0]]
+          break
         case "core.set_torrent_trackers":
           trackerWrites++
           if (failNextTrackerWrite) {
@@ -195,6 +203,49 @@ describe("native Deluge file workflow", function () {
       }
     })
   }
+
+  it("loads the new torrent while an earlier tracker request is pending", async function () {
+    this.timeout(45_000)
+    const first = new Torrent({ hash: "a".repeat(40), app: this.app })
+    const second = new Torrent({ hash: "b".repeat(40), app: this.app })
+    const secondUrl = "https://second.example/announce"
+    torrents[first.hash] = { name: "Slow tracker response", state: "Paused", trackers: [{ url: trackerUrl, tier: 0 }] }
+    torrents[second.hash] = { name: "New selection", state: "Paused", trackers: [{ url: secondUrl, tier: 0 }] }
+    let release: () => void
+    const pending = new Promise<void>(resolve => { release = resolve })
+    let blockedRequests = 0
+    beforeStatusResponse = async (hash, fields) => {
+      if (hash === first.hash && fields[0] === "trackers") {
+        blockedRequests++
+        await pending
+      }
+    }
+    const panel = $("[data-role='torrent-details-panel']")
+    try {
+      await first.waitForExist()
+      await first.openDetailsPanel()
+      await first.openDetailsTab("trackers")
+      await browser.waitUntil(() => blockedRequests > 0)
+      const startingCount = snapshotCount
+      await browser.waitUntil(() => snapshotCount >= startingCount + 2, { timeout: 12_000 })
+      assert.equal(blockedRequests, 1, "polls should share the outstanding request")
+
+      await $(second.query + " td[data-col='decodedName']").click()
+      const newTracker = panel.$(`tr[data-tracker-url='${secondUrl}']`)
+      await newTracker.waitForDisplayed()
+      release()
+      const nextCount = snapshotCount + 1
+      await browser.waitUntil(() => snapshotCount >= nextCount, { timeout: 10_000 })
+      assert.isTrue(await newTracker.isDisplayed())
+      assert.isFalse(await panel.$(`tr[data-tracker-url='${trackerUrl}']`).isExisting())
+    } finally {
+      release()
+      beforeStatusResponse = undefined
+      if (await panel.isDisplayed()) await first.closeDetailsPanel()
+      delete torrents[first.hash]
+      delete torrents[second.hash]
+    }
+  })
 
   it("keeps a refused tracker removal open and allows retry", async function () {
     const name = "Native tracker retry"

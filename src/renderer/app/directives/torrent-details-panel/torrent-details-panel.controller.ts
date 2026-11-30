@@ -65,7 +65,7 @@ export class TorrentDetailsPanelController {
       this.close();
     });
     const escapeListener = this.rootScope.$on("shortcut:escape", () => {
-      if (this.scope.isOpen) this.close();
+      if (this.scope.isOpen) this.scope.$evalAsync(() => this.close());
     });
 
     this.scope.$on("$destroy", () => {
@@ -82,14 +82,18 @@ export class TorrentDetailsPanelController {
       return;
     }
 
+    if (!this.scope.isOpen) this.scope.activeTab = this.defaultTab();
     this.scope.isOpen = true;
-    this.scope.activeTab = this.defaultTab();
     this.scope.torrent = torrent;
     this.applyPreferredSize();
     this.scope.refresh += 1;
   }
 
   close() {
+    const documentRef = this.$window.document;
+    if (documentRef.activeElement?.closest(".torrent-details-panel")) {
+      documentRef.querySelector<HTMLElement>("#torrentTable")?.focus({ preventScroll: true });
+    }
     this.stopResizeListeners?.();
     this.scope.isOpen = false;
     this.scope.activeTab = "info";
@@ -98,6 +102,26 @@ export class TorrentDetailsPanelController {
 
   showTab(tab: TorrentDetailsTab) {
     this.scope.activeTab = tab;
+  }
+
+  navigateTabs(event: KeyboardEvent) {
+    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    const list = event.currentTarget as HTMLElement;
+    const tabs = Array.from(list.querySelectorAll<HTMLButtonElement>('[role="tab"]'));
+    const current = tabs.indexOf(event.target as HTMLButtonElement);
+    if (current < 0) return;
+    let next: number;
+    switch (event.key) {
+      case "ArrowLeft": next = (current + tabs.length - 1) % tabs.length; break;
+      case "ArrowRight": next = (current + 1) % tabs.length; break;
+      case "Home": next = 0; break;
+      case "End": next = tabs.length - 1; break;
+      default: return;
+    }
+    event.preventDefault();
+    event.stopPropagation();
+    tabs[next].focus();
+    tabs[next].click();
   }
 
   isActiveTab(tab: TorrentDetailsTab) {
@@ -186,6 +210,7 @@ export class TorrentDetailsPanelController {
   }
 
   private defaultTab(): TorrentDetailsTab {
-    return this.rootScope.$btclient?.features.torrentDetails ? "info" : "trackers";
+    if (this.canShowDetails()) return "info";
+    return this.canShowTrackers() ? "trackers" : "peers";
   }
 }
