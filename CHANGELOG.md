@@ -1,5 +1,12 @@
 # Changes since the Electorrent fork
 
+## 2.19.30 — dashboards and themes at desktop and compact sizes
+
+- Keep search and transfer controls in reach when the window gets narrow. Compact telemetry and smaller sidebars leave more room for torrent rows.
+- Give torrent names more room in narrow tables, shorten column headings, and keep the select-all checkbox clear of the heading text.
+- Refine Midnight’s observatory readouts, Forest’s artwork, Paper’s sidebar, and the contrast of Sunset’s manifest headers. Terminal uses a slimmer CRT frame in small windows.
+- Keep server names clear of the desktop menu. The theme gallery adds collection shortcuts, a selected-theme marker, and a screenshot for Matrix.
+
 ## 2.19.27 — library navigation and file review
 
 - The library shows a filtered result count and offers a way to clear filters when nothing matches. Browse transfers with the arrow keys while keeping bulk selections intact.

@@ -34,8 +34,15 @@
             </dropdown>
         </div>
         <div class="content deck-theme-gallery" aria-label="Deck themes">
+            <nav class="deck-theme-jump" aria-label="Theme collections">
+                <button type="button" ng-repeat="category in ctl.themeCategories track by category.id"
+                    ng-click="ctl.jumpToCategory($event, category.id)"
+                    ng-attr-aria-controls="deck-theme-{{category.id}}">
+                    {{category.label}}
+                </button>
+            </nav>
             <section class="deck-theme-category" ng-repeat="category in ctl.themeCategories track by category.id">
-            <h3>{{category.label}}</h3>
+            <h3 ng-attr-id="deck-theme-{{category.id}}" tabindex="-1">{{category.label}}</h3>
             <button
                 type="button"
                 class="deck-theme-preview"
@@ -43,10 +50,11 @@
                 ng-class="{'is-selected': ctl.settings.ui.theme === theme.basename}"
                 ng-click="ctl.chooseTheme(theme)"
                 aria-label="Choose {{theme.theme}} theme"
+                ng-attr-aria-pressed="{{ctl.settings.ui.theme === theme.basename}}"
                 title="{{theme.theme}}">
-                <img ng-if="theme.basename !== 'matrix'" ng-src="deck-assets/theme-previews/{{ctl.themePreview(theme)}}" alt="" loading="lazy">
-                <div ng-if="theme.basename === 'matrix'" class="deck-matrix-preview" aria-hidden="true"><strong>THE MATRIX</strong><br><small>CONNECTED TO THE SOURCE</small></div>
-                <span>{{theme.theme}}</span>
+                <img ng-src="deck-assets/theme-previews/{{ctl.themePreview(theme)}}" alt="" loading="lazy">
+                <span class="deck-theme-preview-label">{{theme.theme}}</span>
+                <i class="check icon" aria-hidden="true" ng-if="ctl.settings.ui.theme === theme.basename"></i>
             </button>
             </section>
         </div>

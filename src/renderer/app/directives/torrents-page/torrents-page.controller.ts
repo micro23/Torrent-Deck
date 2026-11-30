@@ -71,6 +71,15 @@ export class TorrentsPageController {
         $scope.totalDownloadSpeed = 0;
         $scope.librarySize = 0;
         $scope.libraryReady = false;
+        $scope.compactColumnLabels = {
+            decodedName: "Name",
+            percent: "Done",
+            downloadSpeed: "Down",
+            uploadSpeed: "Up",
+            seedingTime: "Seed time",
+            dateAdded: "Added",
+            dateCompleted: "Finished",
+        };
         $scope.totalUploadSpeed = 0;
         $scope.totalDownloaded = 0;
         $scope.totalUploaded = 0;

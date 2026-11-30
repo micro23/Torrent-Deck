@@ -25,6 +25,16 @@ export class SettingsGeneralController {
         this.settings.ui.theme = theme.basename;
     }
 
+    jumpToCategory(event: MouseEvent, categoryId: string) {
+        const button = event.currentTarget as HTMLButtonElement;
+        const gallery = button.closest(".deck-theme-gallery");
+        const heading = gallery?.querySelector<HTMLElement>(`#deck-theme-${categoryId}`);
+        if (!gallery || !heading) return;
+        const navHeight = button.parentElement?.offsetHeight || 0;
+        gallery.scrollTop += heading.getBoundingClientRect().top - gallery.getBoundingClientRect().top - navHeight - 6;
+        heading.focus({ preventScroll: true });
+    }
+
     checkForUpdates() {
         void window.electorrent.updates.check(true);
     }

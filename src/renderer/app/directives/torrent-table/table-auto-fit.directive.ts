@@ -114,7 +114,12 @@ export class TableAutoFitDirective implements IDirective {
                 return
             }
             const keys = columns.map(getColumnKey)
-            const hints = keys.map(key => sizeHints[key] || [80, 48])
+            const hints = keys.map(key => {
+                // Keep filenames readable when many enabled columns share a
+                // narrow pane. The Name cell also contains row controls.
+                if (isLibrary && key === 'decodedName' && available < 640) return [300, 170]
+                return sizeHints[key] || [80, 48]
+            })
             const nextSignature = storageKey() + keys.join('|')
             if (signature !== nextSignature) {
                 signature = nextSignature
