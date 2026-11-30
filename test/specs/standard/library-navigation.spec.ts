@@ -20,7 +20,10 @@ describe("torrent library navigation", function () {
       await eventually(() => empty.$("h2").getText()).equals("No torrents yet")
       await empty.$("button=Add torrent").waitForDisplayed()
       for (const prefix of ["atlas", "harbor"]) {
-        const filename = await createTorrentFile(getTestFixture().tracker, { torrentName: createUniqueLabel(prefix), fileSize: 1 })
+        const filename = await createTorrentFile(getTestFixture().tracker, {
+          torrentName: createUniqueLabel(prefix),
+          files: { "first.txt": 1, "second.txt": 1 },
+        })
         const torrent = await this.app.uploadTorrent({ filename })
         torrents.push(torrent)
         await torrent.waitForExist()
