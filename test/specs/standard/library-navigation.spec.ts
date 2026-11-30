@@ -1,5 +1,6 @@
 import { $, $$, browser } from "@wdio/globals"
 import type { Torrent } from "../../e2e"
+import { clickVisibleElement } from "../../e2e/geometry"
 import { eventually } from "../../e2e/eventually"
 import { configureSpec, createUniqueLabel, getTestFixture } from "../../framework/fixture"
 import { createTorrentFile } from "../../torrent"
@@ -29,7 +30,7 @@ describe("torrent library navigation", function () {
       await eventually(() => $(".library-results [role='status']").getText()).equals("Showing 1 of 2 torrents")
       await $("torrent-sidebar [data-state='error']").click()
       await eventually(() => empty.$("h2").getText()).equals("No matching torrents")
-      await clear.click()
+      await clickVisibleElement(".library-empty .library-action")
       await eventually(() => search.getValue()).equals("")
       await eventually(() => $$(rowSelector).length).equals(2)
       await $("torrent-sidebar [data-state='all'].active").waitForExist()
@@ -37,7 +38,7 @@ describe("torrent library navigation", function () {
       const rows = await $$(rowSelector)
       const first = await rows[0].getAttribute("data-id")
       const second = await rows[1].getAttribute("data-id")
-      await rows[0].$(".torrent-name-content").click()
+      await clickVisibleElement(`${rowSelector}[data-id="${first}"] .torrent-name-content`)
       const current = $(`${rowSelector}[aria-current='true']`)
       await eventually(() => current.getAttribute("data-id")).equals(first)
       await browser.keys("ArrowDown")
