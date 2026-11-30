@@ -327,6 +327,9 @@ export function registerHandlers({ isDebug, forceTitleBarMenu, getWindow, consum
     handle(IPC_CHANNELS.bittorrent.setTorrentFilePriority, async function(event: IpcMainInvokeEvent, request) {
         return bittorrentManager.setTorrentFilePriority(event.sender, request)
     })
+    handle(IPC_CHANNELS.bittorrent.renameTorrentEntry, async function(event: IpcMainInvokeEvent, request) {
+        return bittorrentManager.renameTorrentEntry(event.sender, request)
+    })
 
     handle(IPC_CHANNELS.updates.check, async function(_event: IpcMainInvokeEvent, { verbose }) {
         updater.checkForUpdates(verbose)

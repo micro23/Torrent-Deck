@@ -64,7 +64,10 @@ for (const name of files) {
     rule.selector = rule.selector.replace(/:root/g, 'html[data-theme]:not([data-theme="terminal"])')
       .replace(/\.([\w-]+)/g, (match,key) => classes[key] ? '.'+classes[key] : match)
       .replace(/tr\.selected/g,'tr.active');
-    rule.selector = postcss.list.comma(rule.selector).map(selector => selector.startsWith('html') ? selector : 'html[data-theme]:not([data-theme="terminal"]) '+selector).join(', ');
+    rule.selector = postcss.list.comma(rule.selector).map(selector => {
+      if (selector.startsWith('[data-theme=')) return 'html'+selector;
+      return selector.startsWith('html') ? selector : 'html[data-theme]:not([data-theme="terminal"]) '+selector;
+    }).join(', ');
     // Darkhand's React shell geometry is replaced by the native panel adapter.
     if (name === 'darkhand' && /\.(main\.wrapper|main-panel|deck-overview|torrent\.sidebar)(?![\w-])/.test(rule.selector) && !rule.selector.includes('::')) {
       for (const decl of [...rule.nodes]) {

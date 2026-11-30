@@ -295,6 +295,7 @@ describe("native Deluge file workflow", function () {
     for (const [index, hash] of hashes.entries()) {
       torrents[hash] = {
         name: index === count - 1 ? "Zebra manifest" : `Transfer ${String(index).padStart(4, "0")}${index % 2 ? " with a long source filename and supplemental materials" : ""}`,
+        tracker_host: index === count - 1 ? "archive-source.test" : "",
         state: "Paused", total_wanted: 4096, total_done: 0, time_added: 1700000000 + index,
       }
     }
@@ -317,15 +318,17 @@ describe("native Deluge file workflow", function () {
       await browser.waitUntil(async () => Number(await $(rows).getAttribute("aria-rowindex")) > 50)
       assert.isBelow(await $$(rows).length, 100)
 
-      await search.setValue("zebra manifest")
+      await search.setValue("zebra manifest archive-source.test")
       await eventually(() => $(".library-results [role='status']").getText()).equals(`Showing 1 of ${count} torrents`)
       await $(`${rows}[data-id='${hashes[count - 1]}']`).waitForDisplayed()
 
       await $(".library-results button").click()
       await eventually(() => $(rows).getAttribute("aria-rowindex")).equals("2")
       await page.focus("#torrentTable")
-      await browser.keys("ArrowUp")
+      await browser.keys("End")
       await eventually(() => $(`${rows}[aria-current='true']`).getAttribute("aria-rowindex")).equals(String(count + 1))
+      await browser.keys("Home")
+      await eventually(() => $(`${rows}[aria-current='true']`).getAttribute("aria-rowindex")).equals("2")
       assert.isBelow(await $$(rows).length, 100)
     } finally {
       for (const hash of hashes) delete torrents[hash]

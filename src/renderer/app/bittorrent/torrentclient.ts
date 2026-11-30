@@ -2,6 +2,7 @@ import { Torrent, TorrentFile } from "./abstracttorrent"
 import type {
     BittorrentTorrentDetailsData,
     BittorrentFilePriority,
+    BittorrentRenameTorrentEntryRequest,
     BittorrentTorrentDetailsFile,
     BittorrentTorrentPeer,
     BittorrentTorrentDetailsTracker,
@@ -19,6 +20,7 @@ import {
     getTorrentPeers as getTorrentPeersData,
     getTorrentTrackers as getTorrentTrackersData,
     invokeAction,
+    renameTorrentEntry as renameTorrentEntryData,
     removeTorrentTracker as removeTorrentTrackerData,
     setTorrentFilePriority as setTorrentFilePriorityData,
 } from "./ipc"
@@ -72,6 +74,7 @@ const DEFAULT_FEATURES: ResolvedTorrentClientFeatures = Object.freeze({
     labels: false,
     fileSelection: false,
     filePriorities: Object.freeze([]),
+    renameTorrentEntries: false,
     uploadFileSelection: false,
     setLocation: false,
     torrentDetails: false,
@@ -340,6 +343,11 @@ export abstract class TorrentClient<T extends Torrent = Torrent> {
             throw new Error("File priorities not supported for this client")
         }
         return setTorrentFilePriorityData(torrent.id, files.map((file) => file.index), priority.id)
+    }
+
+    async renameTorrentEntry(torrent: T, entry: Omit<BittorrentRenameTorrentEntryRequest, "id">): Promise<void> {
+        if (!this.features.renameTorrentEntries) throw new Error("File names cannot be changed for this client")
+        return renameTorrentEntryData({ ...entry, id: torrent.id })
     }
 
     /**

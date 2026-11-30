@@ -1,5 +1,5 @@
 import chai from "chai"
-import { $, browser } from "@wdio/globals"
+import { $, $$, browser } from "@wdio/globals"
 import { visibleBounds } from "../../e2e/geometry"
 import * as e2e from "../../e2e"
 import { eventually } from "../../e2e/eventually"
@@ -181,6 +181,12 @@ describe("settings", function () {
 
   it("can change the theme", async function () {
     await this.app.settingsGotoTab("general")
+    const gallerySearch = $(".deck-theme-search input")
+    await gallerySearch.setValue("new york baseball")
+    await eventually(() => $$(".deck-theme-preview").length).equals(2)
+    await $(".deck-theme-preview[aria-label='Choose NY Yankees theme']").waitForExist()
+    await gallerySearch.clearValue()
+    await eventually(() => $$(".deck-theme-preview").length).equals(38)
     const initialTheme = await this.app.getGeneralDropdownValue("Theme")
     const initialThemeHref = await this.app.getAppliedThemeHref()
     const availableThemes = this.app.getThemeOptions()

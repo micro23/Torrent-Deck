@@ -1,5 +1,13 @@
 # Changes since the Electorrent fork
 
+## 2.19.32 — Deluge Deck WebUI parity
+
+- Bring over the updated Forest and Matrix theme materials, a live transfer feature in Forest, and Matrix download and seeding filters.
+- Search the theme gallery by theme, team, or sport. Search the transfer library by words across names, hashes, and tracker hosts, and jump to the first or last result with Home or End.
+- See transfer progress, downloaded bytes, and ETA in Details. Search and page through files in Details and Add Torrent, and set the priority of matching files in Details.
+- Rename Deluge files and folders in Details. The desktop waits for Deluge to confirm the returned paths, and folder operations stay within the selected folder.
+- Paste a magnet or torrent URL from the toolbar for review. Add Torrent keeps its actions visible in short windows, and the Details file tools stay above the scrolling list.
+
 ## 2.19.31 — large library performance
 
 - Scroll through the entire library while the table renders only the rows near the viewport. Wrapped filenames and keyboard navigation still work across the full list.

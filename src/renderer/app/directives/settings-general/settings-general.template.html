@@ -32,16 +32,22 @@
             <dropdown class="fluid" title="Theme" ng-model="ctl.settings.ui.theme">
                 <dropdown-item ng-repeat="theme in ctl.themes" title="theme.theme" value="theme.basename"></dropdown-item>
             </dropdown>
+            <label class="deck-theme-search">
+                <span>Search themes</span>
+                <input type="search" placeholder="Theme, team, or sport" ng-model="ctl.themeSearch"
+                    ng-keydown="$event.key === 'Enter' && $event.preventDefault()">
+            </label>
         </div>
         <div class="content deck-theme-gallery" aria-label="Deck themes">
             <nav class="deck-theme-jump" aria-label="Theme collections">
-                <button type="button" ng-repeat="category in ctl.themeCategories track by category.id"
+                <button type="button" ng-repeat="category in ctl.visibleThemeCategories() track by category.id"
                     ng-click="ctl.jumpToCategory($event, category.id)"
                     ng-attr-aria-controls="deck-theme-{{category.id}}">
                     {{category.label}}
                 </button>
             </nav>
-            <section class="deck-theme-category" ng-repeat="category in ctl.themeCategories track by category.id">
+            <p class="deck-theme-empty" role="status" ng-if="!ctl.visibleThemeCategories().length">No matching themes.</p>
+            <section class="deck-theme-category" ng-repeat="category in ctl.visibleThemeCategories() track by category.id">
             <h3 ng-attr-id="deck-theme-{{category.id}}" tabindex="-1">{{category.label}}</h3>
             <button
                 type="button"

@@ -2,8 +2,18 @@
 
 Reviewed October 24, 2026. Electorrent fork created October 4 at 02:12:11 UTC.
 Reference baseline: `619328af5f8549d6b7068fd228c61329f928b765` (1.0.73).
-Latest reference reviewed: Deluge Deck 1.0.105 at `985ee12`.
-Torrent-Deck 2.19.26 incorporates those dashboard changes and the compact Add Torrent layout.
+Latest reference reviewed: Deluge Deck 1.0.109 at `d8a8cf6`.
+
+## November 30, 2026 — Deluge Deck 1.0.106–1.0.109
+
+| WebUI version | Torrent-Deck adaptation |
+| --- | --- |
+| 1.0.106 | Forest features the fastest active download or the latest transfer, with direct access to Details. Library search matches words across torrent names, hashes, and trackers. Home and End work throughout the virtual library. The desktop already reviews file, magnet, and URL uploads and uses separate profiles for each daemon. |
+| 1.0.107 | Refreshed Forest and Matrix gallery previews and theme materials. The gallery searches by theme, team, or sport. Matrix shows live download and seeding filters. The desktop already compacts mastheads and telemetry when the window is short. |
+| 1.0.108 | Details shows progress, downloaded bytes, and ETA. Details and Add Torrent search paths, paginate large result sets, and apply bulk changes only to matches while a filter is active. Deluge file and folder renames wait for a confirmed snapshot. File progress and priority use each file's Deluge index and the connected daemon's priority scale. |
+| 1.0.109 | Add Torrent keeps its footer visible as the form scrolls in short windows. The transfer toolbar opens clipboard links for review. The Files toolbar stays above the scrollable list, filters Wanted or Skipped files, and keeps the list visible while a rename is confirmed. |
+
+The reference's hosted sessions, native Deluge Web plugin shell, and phone navigation use WebUI-specific code. Torrent-Deck implements the corresponding desktop interactions through its Electron renderer, client feature flags, and per-profile state. Theme previews already load lazily, and the desktop table already skips width measurements on rate-only updates.
 
 | Theme | Desktop integration |
 | --- | --- |

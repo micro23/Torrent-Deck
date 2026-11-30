@@ -49,7 +49,7 @@ export class TorrentsPageController {
 
         let selected: any[] = [];
         let allTorrents: Torrent[] = [];
-        let searchCache: { query: string; ids: string[]; names: Map<string, [string, string]> } | undefined;
+        let searchCache: { query: string; ids: string[]; fields: Map<string, [string, string, string]> } | undefined;
         let detailsTorrent: any = null;
         let timeout: angular.IPromise<void> | undefined;
         let reconnect: angular.IPromise<void> | undefined;
@@ -175,6 +175,7 @@ export class TorrentsPageController {
         };
         $scope.$watch(() => $rootScope.deckTheme, theme => {
             if (theme === "ocean") $scope.oceanLibrary = summarizeOceanLibrary(allTorrents);
+            if (theme === "forest") refreshForestFeature();
         });
         $scope.libraryHeading = () => ({
             active: "Active now", downloading: "Downloading", seeding: "Seeding", paused: "Paused",
@@ -389,6 +390,10 @@ export class TorrentsPageController {
                 throw err;
             }
         };
+
+        $scope.pasteTorrentLink = () => $bittorrent.uploadFromClipboard(true).catch((error: unknown) => {
+            $notify.alert("Could not paste a torrent link", String(error));
+        });
 
         $scope.openTorrentFiles = () => {
             window.electorrent.torrents.openFiles(true).then((files) => {
@@ -686,6 +691,7 @@ export class TorrentsPageController {
 
         function clearAll() {
             allTorrents = [];
+            $scope.forestFeatured = undefined;
             searchCache = undefined;
             $scope.torrents = {};
             $scope.arrayTorrents = [];
@@ -896,7 +902,8 @@ export class TorrentsPageController {
         };
 
         $scope.navigateSelection = (event: KeyboardEvent) => {
-            if (event.target !== event.currentTarget || (event.key !== "ArrowUp" && event.key !== "ArrowDown") || $scope.arrayTorrents.length === 0) {
+            const boundary = event.key === "Home" || event.key === "End";
+            if (event.target !== event.currentTarget || (!boundary && event.key !== "ArrowUp" && event.key !== "ArrowDown") || $scope.arrayTorrents.length === 0) {
                 return;
             }
 
@@ -910,10 +917,11 @@ export class TorrentsPageController {
                     : torrents.findLastIndex((torrent: any) => torrent.selected);
             }
             if (currentIndex < 0 && direction < 0) currentIndex = torrents.length;
-            const targetIndex = Math.max(0, Math.min(currentIndex + direction, $scope.arrayTorrents.length - 1));
+            const lastIndex = torrents.length - 1;
+            const targetIndex = boundary ? (event.key === "Home" ? 0 : lastIndex) : Math.max(0, Math.min(currentIndex + direction, lastIndex));
             const target = $scope.arrayTorrents[targetIndex];
 
-            if (event.shiftKey) {
+            if (event.shiftKey && !boundary) {
                 for (const torrent of [torrents[currentIndex], target]) {
                     if (torrent && !torrent.selected) {
                         torrent.selected = true;
@@ -1097,17 +1105,37 @@ export class TorrentsPageController {
         function searchLibrary(query?: string) {
             if (!query) return allTorrents;
             if (searchCache?.query !== query) {
-                const needle = query.toLowerCase();
+                const terms = query.toLowerCase().trim().split(/\s+/);
                 fuse.setCollection(allTorrents);
                 const ids = new Set(fuse.search(query).map(torrent => torrent.id));
-                const names = new Map<string, [string, string]>();
+                const fields = new Map<string, [string, string, string]>();
                 for (const torrent of allTorrents) {
-                    names.set(torrent.id, [torrent.decodedName, torrent.hash]);
-                    if (typeof torrent.hash === "string" && torrent.hash.toLowerCase().includes(needle)) ids.add(torrent.id);
+                    const tracker = searchTracker(torrent);
+                    const values: [string, string, string] = [torrent.decodedName, torrent.hash, tracker];
+                    fields.set(torrent.id, values);
+                    if (ids.has(torrent.id)) continue;
+                    const text = values.join(" ").toLowerCase();
+                    if (terms.every(term => text.includes(term))) ids.add(torrent.id);
                 }
-                searchCache = { query, ids: [...ids], names };
+                searchCache = { query, ids: [...ids], fields };
             }
             return searchCache.ids.map(id => $scope.torrents[id]);
+        }
+
+        function searchTracker(torrent: Torrent & { trackerHost?: string; tracker?: string }) {
+            return torrent.trackerHost || torrent.tracker || "";
+        }
+
+        function refreshForestFeature() {
+            let latest: Torrent | undefined;
+            let downloading: Torrent | undefined;
+            for (const torrent of allTorrents) {
+                if (!latest || (torrent.dateAdded || 0) > (latest.dateAdded || 0)) latest = torrent;
+                if (torrent.isStatusDownloading() && (!downloading || (torrent.downloadSpeed || 0) > (downloading.downloadSpeed || 0))) {
+                    downloading = torrent;
+                }
+            }
+            $scope.forestFeatured = downloading || latest;
         }
 
         function countTorrentsByStatus(allTorrents: any[]) {
@@ -1152,11 +1180,11 @@ export class TorrentsPageController {
             $scope.statusCounts = countTorrentsByStatus(allTorrents);
             let downloadSpeed = 0, uploadSpeed = 0, downloaded = 0, uploaded = 0, peers = 0;
             let downloading = 0, seeding = 0, active = 0;
-            let searchChanged = searchCache?.names.size !== allTorrents.length;
+            let searchChanged = searchCache?.fields.size !== allTorrents.length;
             for (const torrent of allTorrents) {
                 if (searchCache && !searchChanged) {
-                    const name = searchCache.names.get(torrent.id);
-                    searchChanged = !name || name[0] !== torrent.decodedName || name[1] !== torrent.hash;
+                    const values = searchCache.fields.get(torrent.id);
+                    searchChanged = !values || values[0] !== torrent.decodedName || values[1] !== torrent.hash || values[2] !== searchTracker(torrent);
                 }
                 downloadSpeed += torrent.downloadSpeed || 0;
                 uploadSpeed += torrent.uploadSpeed || 0;
@@ -1176,6 +1204,7 @@ export class TorrentsPageController {
                 downloadingTorrentCount: downloading, seedingTorrentCount: seeding, activeTorrentCount: active,
             });
             if ($rootScope.deckTheme === "ocean") $scope.oceanLibrary = summarizeOceanLibrary(allTorrents);
+            if ($rootScope.deckTheme === "forest") refreshForestFeature();
             refreshTorrents();
         }
 

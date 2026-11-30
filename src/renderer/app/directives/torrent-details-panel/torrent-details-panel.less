@@ -41,6 +41,19 @@ torrent-details-panel {
         span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     }
 
+    .torrent-details-transfer-summary {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: .35rem 1rem;
+        padding: .5rem .85rem;
+        color: var(--text, @textColor);
+        border-bottom: 1px solid var(--line, @borderColor);
+        font-variant-numeric: tabular-nums;
+
+        progress { width: min(100%, 8rem); height: .75rem; accent-color: var(--cyan, @primaryColor); }
+    }
+
     .ui.top.attached.tabular.menu.torrent-details-tabs {
         flex: 0 0 auto;
         margin: 0;

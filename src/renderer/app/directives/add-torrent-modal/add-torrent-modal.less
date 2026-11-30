@@ -13,3 +13,13 @@
     }
     .upload-selection-hint { display: block; margin-bottom: .75em; }
 }
+
+@media (max-height: 680px) {
+    #uploadTorrentModal.ui.modal > .content {
+        // Reserve the modal's vertical margins, heading, and two-line footer.
+        max-height: calc(100dvh - 13rem);
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        padding-block: .7rem;
+    }
+}

@@ -1,6 +1,8 @@
 import type { BittorrentFileSelection, TorrentMetadataFile } from "@shared/ipc-contract";
 import type { TorrentUploadFileSelectionScope } from "./torrent-upload-file-selection.directive";
 
+const FILE_PAGE_SIZE = 100
+
 interface UploadFileTreeNode {
     id: string
     name: string
@@ -21,6 +23,11 @@ export class TorrentUploadFileSelectionController {
     totalFiles = 0
     selectedFiles = 0
     selectedBytes = 0
+    query = ""
+    page = 1
+    pageCount = 1
+    matchingFiles: UploadFileTreeNode[] = []
+    selectedMatches = 0
     private fileTree: UploadFileTreeNode[] = []
     private fileNodes: UploadFileTreeNode[] = []
 
@@ -34,21 +41,49 @@ export class TorrentUploadFileSelectionController {
     }
 
     selectAll(selected: boolean) {
-        this.fileTree.forEach(node => this.setNodeSelection(node, selected))
+        const targets = this.query.trim() ? this.matchingFiles : this.fileTree
+        targets.forEach(node => this.setNodeSelection(node, selected))
         this.emitSelection()
     }
 
     toggleFolder(node: UploadFileTreeNode) {
         node.collapsed = !node.collapsed
-        this.visibleFileTree = this.flattenFileTree(this.fileTree)
+        this.updateVisibleFiles()
+    }
+
+    searchFiles() {
+        this.page = 1
+        this.updateVisibleFiles()
+    }
+
+    changePage(delta: number, event: MouseEvent) {
+        this.page = Math.max(1, Math.min(this.pageCount, this.page + delta))
+        this.updateVisibleFiles()
+        const viewport = (event.currentTarget as HTMLElement).closest("torrent-upload-file-selection")?.querySelector(".upload-files-scroll")
+        if (viewport) viewport.scrollTop = 0
     }
 
     private refreshFiles() {
         this.fileTree = this.buildFileTree(this.scope.files || [])
-        this.visibleFileTree = this.flattenFileTree(this.fileTree)
-        this.fileNodes = this.visibleFileTree.filter(node => node.fileIndex !== undefined)
+        this.fileNodes = this.flattenFileTree(this.fileTree).filter(node => node.fileIndex !== undefined)
         this.totalFiles = this.fileNodes.length
+        this.query = ""
+        this.searchFiles()
         this.emitSelection()
+    }
+
+    private updateVisibleFiles() {
+        const terms = this.query.toLowerCase().trim().split(/\s+/).filter(Boolean)
+        this.matchingFiles = terms.length ? this.fileNodes.filter(node => {
+            const path = node.path.toLowerCase()
+            return terms.every(term => path.includes(term))
+        }) : this.fileNodes
+        this.selectedMatches = this.matchingFiles.filter(node => node.selected).length
+        const rows = terms.length ? this.matchingFiles : this.flattenFileTree(this.fileTree)
+        this.pageCount = Math.max(1, Math.ceil(rows.length / FILE_PAGE_SIZE))
+        this.page = Math.min(this.page, this.pageCount)
+        const start = (this.page - 1) * FILE_PAGE_SIZE
+        this.visibleFileTree = rows.slice(start, start + FILE_PAGE_SIZE)
     }
 
     private buildFileTree(files: TorrentMetadataFile[]) {
@@ -129,6 +164,7 @@ export class TorrentUploadFileSelectionController {
 
     private emitSelection() {
         this.refreshFolderState(this.fileTree)
+        this.selectedMatches = this.matchingFiles.filter(node => node.selected).length
         this.selectedFiles = 0
         this.selectedBytes = 0
         for (const file of this.fileNodes) {

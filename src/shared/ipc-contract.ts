@@ -231,6 +231,13 @@ export interface BittorrentSetTorrentFilePriorityRequest {
     priorityId: string
 }
 
+export interface BittorrentRenameTorrentEntryRequest {
+    id: string
+    path: string
+    name: string
+    index?: number
+}
+
 export interface LaunchPayload {
     magnets: PendingTorrentUploadLink[]
     torrentFiles: PendingTorrentUploadFile[]
@@ -292,6 +299,7 @@ export interface TorrentClientFeatures {
     readonly labels?: boolean
     readonly fileSelection?: boolean
     readonly filePriorities?: readonly BittorrentFilePriority[]
+    readonly renameTorrentEntries?: boolean
     readonly uploadFileSelection?: boolean
     readonly setLocation?: boolean
     readonly torrentDetails?: boolean
@@ -337,6 +345,7 @@ export interface ResolvedTorrentClientFeatures {
     readonly labels: boolean
     readonly fileSelection: boolean
     readonly filePriorities: readonly BittorrentFilePriority[]
+    readonly renameTorrentEntries: boolean
     readonly uploadFileSelection: boolean
     readonly setLocation: boolean
     readonly torrentDetails: boolean
@@ -506,6 +515,7 @@ export interface ElectorrentBridge {
         removeTorrentTracker(request: BittorrentRemoveTorrentTrackerRequest): Promise<void>
         setTorrentFileSelection(request: BittorrentSetTorrentFileSelectionRequest): Promise<void>
         setTorrentFilePriority(request: BittorrentSetTorrentFilePriorityRequest): Promise<void>
+        renameTorrentEntry(request: BittorrentRenameTorrentEntryRequest): Promise<void>
     }
     updates: {
         check(verbose?: boolean): Promise<void>

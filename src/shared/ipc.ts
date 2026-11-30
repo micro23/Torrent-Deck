@@ -45,6 +45,7 @@ export const IPC_CHANNELS = {
         removeTorrentTracker: 'bittorrent:remove-torrent-tracker',
         setTorrentFileSelection: 'bittorrent:set-torrent-file-selection',
         setTorrentFilePriority: 'bittorrent:set-torrent-file-priority',
+        renameTorrentEntry: 'bittorrent:rename-torrent-entry',
     },
     updates: {
         check: 'updates:check',

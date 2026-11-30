@@ -1,5 +1,6 @@
 import type {
     BittorrentFileSelection,
+    BittorrentRenameTorrentEntryRequest,
     BittorrentServerConfig,
     TorrentClientConnection,
     BittorrentTorrentDetailsData,
@@ -28,5 +29,6 @@ export interface BittorrentRuntime {
     removeTorrentTracker?(id: string, url: string): Promise<void>
     setTorrentFileSelection?(id: string, files: BittorrentFileSelection[]): Promise<void>
     setTorrentFilePriority?(id: string, fileIndexes: number[], priorityId: string): Promise<void>
+    renameTorrentEntry?(request: BittorrentRenameTorrentEntryRequest): Promise<void>
     disconnect?(): Promise<void>
 }
