@@ -3,6 +3,7 @@ import { $, $$, browser } from "@wdio/globals"
 import { configureSpec, getTestFixture } from "../../framework/fixture"
 import { clickVisibleElement, visibleBounds } from "../../e2e/geometry"
 import { eventually } from "../../e2e/eventually"
+import { waitForModalOpen } from "../../e2e/modal"
 import { createTorrentFile } from "../../torrent"
 
 const assert: Chai.AssertStatic = chai.assert
@@ -63,13 +64,20 @@ describe("WebUI dashboard alignment", function () {
         assert.isAtLeast(Math.min(library.y + library.height, 490) - header.y - header.height, 30, theme)
         const name = await visibleBounds(`${torrent.query} .torrent-name-content`)
         assert.isAtLeast(name.width, 32, theme)
-        await browser.keys("t")
+        if (theme !== "sunset") await browser.keys("t")
       }
     } finally {
       await browser.keys("d")
       await eventually(() => $("html").getAttribute("data-theme")).equals("darkhand")
       await page.setViewport({ width: 1280, height: 800, deviceScaleFactor: 1 })
-      if (await torrent.isExisting()) await torrent.delete()
+      if (await torrent.isExisting()) {
+        await clickVisibleElement(`${torrent.query} .terminal-row-check`)
+        await clickVisibleElement("[data-role='selection-remove']")
+        const modal = $("#deleteTorrentModal")
+        await waitForModalOpen(modal, 10_000)
+        await modal.$("[data-role='remove-torrent-only']").click()
+        await torrent.waitForGone()
+      }
     }
   })
 })
