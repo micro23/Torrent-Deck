@@ -78,7 +78,8 @@ export class TorrentsPageController {
             percent: "Done",
             downloadSpeed: "Down",
             uploadSpeed: "Up",
-            seedingTime: "Seed time",
+            uploaded: "Sent",
+            seedingTime: "Time",
             dateAdded: "Added",
             dateCompleted: "Finished",
         };
