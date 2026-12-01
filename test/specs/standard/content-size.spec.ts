@@ -228,8 +228,11 @@ describe("main content size", function () {
           }
           await captureThemeScreenshot(theme, "details-compact")
         } finally {
-          await resizeApplicationWindow(1600, 900)
-          await torrent.closeDetailsPanel()
+          try {
+            await torrent.closeDetailsPanel(20_000)
+          } finally {
+            await resizeApplicationWindow(1600, 900)
+          }
         }
       }
 
