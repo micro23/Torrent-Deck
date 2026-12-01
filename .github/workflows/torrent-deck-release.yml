@@ -132,6 +132,9 @@ jobs:
       run: npm run lint
     - name: Build application
       run: npm run build
+    - name: Check macOS packaging target validation
+      if: runner.os == 'macOS'
+      run: node --test test/unit/macos-archives.test.mjs
     - name: Test native file paths, launch queue, and updater
       run: node --test test/unit/torrent-refresh.test.cjs test/unit/settings-persistence.test.cjs test/unit/bittorrent-session.test.cjs test/unit/fit-column-widths.test.cjs test/unit/github-updater.test.cjs test/unit/deluge-connection.test.cjs test/unit/settings-readiness.test.cjs test/unit/modal-escape.test.cjs test/unit/tracker-mutations.test.cjs test/unit/torrent-file-opening.test.cjs test/unit/torrent-file-association.test.cjs test/unit/launch-queue.test.cjs test/unit/torrent-drop.test.cjs
     - name: Verify release version
@@ -211,12 +214,12 @@ jobs:
           dist/*.blockmap
           dist/latest*.yml
         if-no-files-found: error
-    - name: Upload macOS architecture ZIPs
+    - name: Upload verified universal macOS ZIP
       if: runner.os == 'macOS'
       uses: actions/upload-artifact@v7
       with:
         name: torrent-deck-dist-${{ runner.os }}
-        path: dist/*.zip
+        path: dist/Torrent-Deck-*-macOS-universal.zip
         if-no-files-found: error
 
   linux:
@@ -284,7 +287,7 @@ jobs:
         RELEASE_TAG: ${{ github.ref_name }}
       run: |
         title="Torrent-Deck ${RELEASE_TAG#v} — macOS, Windows, and Linux"
-        test -n "$(find release-assets -maxdepth 1 -name '*.zip' -print -quit)"
+        test -s "release-assets/Torrent-Deck-${RELEASE_TAG#v}-macOS-universal.zip"
         test -n "$(find release-assets -maxdepth 1 -name '*.exe' -print -quit)"
         test -f release-assets/latest.yml
         test -n "$(find release-assets -maxdepth 1 -name '*.AppImage' -print -quit)"

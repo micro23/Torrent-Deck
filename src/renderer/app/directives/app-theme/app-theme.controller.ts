@@ -1,5 +1,5 @@
 import { IScope } from "angular";
-import { DECK_THEME_ORDER, DECK_SPORTS_CLUBS, DECK_SPORTS_DESIGNS, DECK_CORE_THEMES } from "@shared/deck-themes";
+import { DECK_THEME_ORDER, DECK_SPORTS_CLUBS, DECK_SPORTS_DESIGNS, DECK_CORE_THEMES, getThemeBase } from "@shared/deck-themes";
 import type { ColorTheme, DeckThemeId, ThemePreference } from "@shared/ipc-contract";
 
 export class AppThemeController {
@@ -25,11 +25,7 @@ export class AppThemeController {
                 deckCore: DECK_CORE_THEMES[deckTheme as keyof typeof DECK_CORE_THEMES] || null,
                 deckClub: club ? { ...club, id: deckTheme, championshipLabel: ({ Baseball: "WORLD SERIES", Basketball: "NBA", Football: "SUPER BOWL", Hockey: "STANLEY CUP" })[club.sport], lettering: design?.lettering || "serif", motif: design?.motif || "" } : null,
             });
-            const baseTheme = deckTheme === "light" || deckTheme === "dark"
-                ? deckTheme
-                : deckTheme === "forest" || deckTheme === "valentine" || deckTheme === "st-patricks" || deckTheme === "independence"
-                    ? "light"
-                    : "dark";
+            const baseTheme = getThemeBase(deckTheme);
             for (const stylesheet of stylesheets) {
                 const media = stylesheet.dataset.deckBaseTheme === baseTheme ? "all" : "not all";
                 if (stylesheet.media !== media) stylesheet.media = media;
@@ -76,6 +72,9 @@ export class AppThemeController {
         });
 
         settingsService.whenReady().then(() => {
+            // The preload supplies the saved theme's base for the first paint.
+            // Track the OS separately when switching from a fixed theme to System.
+            systemTheme = window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
             themePreference = settingsService.getAllSettings().ui.theme;
             applyTheme();
         }).catch(() => {

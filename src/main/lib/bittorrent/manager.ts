@@ -204,7 +204,9 @@ class BittorrentManager {
 
     async invokeAction(sender: WebContents, request: BittorrentInvokeActionRequest) {
         const runtime = await this.getSession(sender)
-        if (typeof request.action !== "string" || !(CONTROL_ACTIONS.has(request.action) || hasMenuAction(runtime.actions, request.action))) {
+        const supported = CONTROL_ACTIONS.has(request.action) || runtime.additionalActions?.includes(request.action)
+            || hasMenuAction(runtime.actions, request.action)
+        if (typeof request.action !== "string" || !supported) {
             throw new Error("Unsupported bittorrent action")
         }
         const action = (runtime as unknown as Record<string, unknown>)[request.action]

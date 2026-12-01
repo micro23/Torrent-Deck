@@ -1,9 +1,9 @@
-import { DECK_THEME_ORDER, DECK_THEME_TITLES } from '@shared/deck-themes'
+import { DECK_THEME_ORDER, DECK_THEME_TITLES, getThemeBase } from '@shared/deck-themes'
 import fs from 'fs'
 import path from 'path'
 import { nativeTheme } from 'electron'
 
-import type { ColorTheme, DeckThemeId, ThemeInfo, ThemePreference } from '@shared/ipc-contract'
+import type { ColorTheme, ThemeInfo, ThemePreference } from '@shared/ipc-contract'
 
 function resolveThemesDir() {
     const candidates = [
@@ -20,36 +20,21 @@ function resolveThemesDir() {
 }
 
 const DIR = resolveThemesDir()
-const THEME_NAMES = DECK_THEME_ORDER
-const THEME_TITLES = DECK_THEME_TITLES
 
 export function getSystemTheme(): ColorTheme {
     return nativeTheme.shouldUseDarkColors ? 'dark' : 'light'
 }
 
 export function resolveTheme(theme?: ThemePreference): ColorTheme {
-    if (theme === 'system' || !theme) return getSystemTheme()
-    return theme === 'light' || theme === 'dark' ? theme : theme === 'valentine' || theme === 'st-patricks' ? 'light' : 'dark'
+    return theme === 'system' || !theme ? getSystemTheme() : getThemeBase(theme)
 }
 
 export default function themes(): ThemeInfo[] {
-    const installedThemes = THEME_NAMES
-        .filter(function(theme: DeckThemeId) {
-            return theme === 'light' || theme === 'dark'
-        })
-        .map(function(theme: DeckThemeId) {
-            return {
-                css: path.join(DIR, `${theme}.css`),
-                basename: theme as ColorTheme,
-                theme: THEME_TITLES[theme],
-            }
-        })
-
-    const themedChoices = THEME_NAMES.filter(theme => theme !== 'light' && theme !== 'dark').map(theme => ({
-        css: path.join(DIR, `${resolveTheme(theme)}.css`),
+    const installedThemes = DECK_THEME_ORDER.map(theme => ({
+        css: path.join(DIR, `${getThemeBase(theme)}.css`),
         basename: theme,
-        theme: THEME_TITLES[theme],
-    }))
+        theme: DECK_THEME_TITLES[theme],
+    })).filter(theme => fs.existsSync(theme.css))
 
     return [
         {
@@ -57,6 +42,6 @@ export default function themes(): ThemeInfo[] {
             basename: 'system',
             theme: 'System',
         },
-        ...THEME_NAMES.map(theme => [...installedThemes, ...themedChoices].find(choice => choice.basename === theme)!).filter(Boolean),
+        ...installedThemes,
     ]
 }

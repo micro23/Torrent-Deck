@@ -140,19 +140,29 @@ async function verifyZip(archivePath, expectedArchitectures) {
   }
 }
 
-export default async function(context) {
-  if (process.platform !== 'darwin') {
-    return []
-  }
+export function getMacArchives(context) {
+  const buildsZip = [...context.platformToTargets].some(([platform, targets]) =>
+    platform.nodeName === 'darwin' && targets.has('zip'))
+  if (!buildsZip) return []
 
-  for (const archivePath of context.artifactPaths.filter((artifactPath) => artifactPath.endsWith('.zip'))) {
-    const architecture = [...archiveArchitectures.keys()]
-      .find((architecture) => archivePath.endsWith(`-${architecture}.zip`))
-    if (!architecture) {
-      throw new Error(`Invalid macOS artifact: unknown architecture in ${archivePath}`)
+  // Artifact paths can also contain archives built for other platforms in the same run.
+  const archives = context.artifactPaths.filter(file => /-macOS-[^/]+\.zip$/.test(path.basename(file)))
+  if (!archives.length) throw new Error('Invalid macOS artifacts: requested ZIP is missing')
+  const seen = new Set()
+  return archives.map(file => {
+    const architecture = [...archiveArchitectures.keys()].find(arch => file.endsWith(`-${arch}.zip`))
+    if (!architecture || seen.has(architecture)) {
+      throw new Error(`Invalid macOS artifact: unknown or duplicate architecture in ${file}`)
     }
-    await verifyZip(archivePath, archiveArchitectures.get(architecture))
-  }
+    seen.add(architecture)
+    return { file, architectures: archiveArchitectures.get(architecture) }
+  })
+}
 
+export default async function(context) {
+  if (process.platform !== 'darwin') return []
+  for (const { file, architectures } of getMacArchives(context)) {
+    await verifyZip(file, architectures)
+  }
   return []
 }

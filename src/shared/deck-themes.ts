@@ -1,5 +1,12 @@
 // Synced from micro23/deluge-deck 1.0.111 · 0a993af.
-import type { DeckThemeId } from './ipc-contract';
+import type { ColorTheme, DeckThemeId } from './ipc-contract';
+
+const LIGHT_BASE_THEMES = new Set<DeckThemeId>(["light", "forest", "valentine", "st-patricks", "independence"]);
+
+export function getThemeBase(theme: DeckThemeId): ColorTheme {
+    return LIGHT_BASE_THEMES.has(theme) ? "light" : "dark";
+}
+
 export const DECK_THEME_ORDER: DeckThemeId[] = [
     "darkhand",
     "terminal",
