@@ -31,9 +31,13 @@ async function resizeApplicationWindow(width: number, height: number) {
     window.setSize(size.width, size.height)
   }, { width, height })
   await browser.waitUntil(async () => {
-    const size = await browser.getWindowSize()
-    return size.width === width && size.height === height
-  }, { timeout: 5000, interval: 50, timeoutMsg: `Timed out resizing the app to ${width}×${height}` })
+    const puppeteer = await browser.getPuppeteer()
+    const page = (await puppeteer.pages()).find(candidate => candidate.url().startsWith("file:"))
+    return page?.evaluate(expected =>
+      window.matchMedia(expected.compact ? "(max-width: 1100px)" : "(min-width: 1101px)").matches
+      && window.matchMedia(expected.short ? "(max-height: 760px)" : "(min-height: 761px)").matches,
+    { compact: width <= 1100, short: height <= 760 })
+  }, { timeout: 5000, interval: 50, timeoutMsg: `Timed out applying the ${width}×${height} responsive layout` })
 }
 
 async function chooseSize(label: string) {
