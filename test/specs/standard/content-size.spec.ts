@@ -30,6 +30,10 @@ async function resizeApplicationWindow(width: number, height: number) {
     if (!window) throw new Error("Electron app window not found")
     window.setSize(size.width, size.height)
   }, { width, height })
+  await browser.waitUntil(async () => {
+    const size = await browser.getWindowSize()
+    return size.width === width && size.height === height
+  }, { timeout: 5000, interval: 50, timeoutMsg: `Timed out resizing the app to ${width}×${height}` })
 }
 
 async function chooseSize(label: string) {
