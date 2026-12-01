@@ -157,9 +157,10 @@ html[data-theme="light"][data-theme] body #page-torrents .notebook-brand {
             min-height: 0 !important;
             margin-block: 0 6px !important;
         }
-        .deck-overview .sports-masthead-title { min-height: 0; }
-        .deck-overview .sports-stadium-thumb { width: 48px; height: 38px; }
+        .deck-overview .sports-facts-masthead > .sports-masthead-title { display: flex !important; min-height: 0; }
+        .deck-overview .sports-facts-masthead > .sports-venue-art { mask-image: linear-gradient(90deg, transparent 2%, #000 72%); }
         .deck-overview .sports-facts { display: none !important; }
+        .deck-overview .sports-name-lockup { flex-direction: row; align-items: center !important; }
         .deck-overview .sports-name-lockup strong { font-size: clamp(16px, 4vw, 30px) !important; }
         .deck-overview .matrix-session-filters button { min-height: 22px; padding-inline: 5px; font-size: 10px; }
         .deck-overview .matrix-masthead h1 { font-size: clamp(14px, 3.4vw, 22px) !important; }
@@ -285,6 +286,20 @@ html[data-theme="light"][data-theme] body #page-torrents .notebook-brand {
         }
         #torrentTable .deck-progress-track { min-width: 0; width: 100%; flex-basis: auto; }
         .status-bar .status-ip { max-width: 34%; }
+    }
+}
+
+@media (min-width: 1050px) and (min-height: 761px) {
+    html[data-theme] body .main.wrapper[data-sport] #page-torrents .deck-overview .deck-stats-grid .deck-stat-card {
+        display: flex !important;
+        flex-direction: row !important;
+        align-items: center !important;
+        justify-content: flex-start !important;
+        gap: clamp(8px, 1.1vw, 17px);
+        padding-inline: 14px !important;
+
+        > .deck-stat-icon { position: static !important; flex: 0 0 auto; margin: 0; }
+        > .deck-stat-copy { align-items: flex-start; width: auto; min-width: 0; text-align: start; }
     }
 }
 

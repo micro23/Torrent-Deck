@@ -3,7 +3,7 @@ import { $, $$, browser } from "@wdio/globals"
 import { configureSpec, getTestFixture } from "../../framework/fixture"
 import { eventually } from "../../e2e/eventually"
 import { restartApplication } from "../../shared"
-import { DECK_THEME_ORDER, DECK_THEME_TITLES } from "../../../src/shared/deck-themes"
+import { DECK_SPORTS_CLUBS, DECK_THEME_ORDER, DECK_THEME_TITLES } from "../../../src/shared/deck-themes"
 
 import type { Torrent } from "../../e2e"
 import { createTorrentFile } from "../../torrent"
@@ -155,6 +155,13 @@ describe("main content size", function () {
         const library = await bounds("#page-torrents .main-content")
         assert.isAtLeast(nav.width, library.width, "Sunset uses a horizontal navigation rail")
         await $(".sunset-ticket-strip .sunset-masthead").waitForDisplayed()
+      } else if (theme in DECK_SPORTS_CLUBS) {
+        const stadium = ".sports-venue-art img"
+        await eventually(async () => Number(await $(stadium).getProperty("naturalWidth")))
+          .satisfies(`${theme}: load venue art`, width => width > 0)
+        const masthead = await bounds(".sports-facts-masthead")
+        assert.isAbove((await bounds(stadium)).width, masthead.width / 2, `${theme}: venue art spans the masthead`)
+        await $(".sports-masthead-title strong").waitForDisplayed()
       }
       assert.isAtLeast(disk.x, rail.x, `${theme}: disk inside rail`)
       assert.isAbove(sync.x, disk.x, `${theme}: sync follows disk`)

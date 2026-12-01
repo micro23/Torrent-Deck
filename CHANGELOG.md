@@ -1,5 +1,11 @@
 # Changes since the Electorrent fork
 
+## 2.19.33 — all 38 themes refreshed
+
+- Sync the eight regular themes, six holiday themes, and 24 sports themes with Deluge Deck 1.0.111. Replace every gallery preview with its matching reference image.
+- Bring the new CRT and Darkhand materials to the desktop. Carry the refreshed theme styling into the library, Details, and Add Torrent.
+- Give sports themes full-width venue artwork, club-specific scorecards and typography, and coordinating Details panels.
+
 ## 2.19.32 — Deluge Deck WebUI parity
 
 - Bring over the updated Forest and Matrix theme materials, a live transfer feature in Forest, and Matrix download and seeding filters.

@@ -43,16 +43,32 @@
                     </div>
                 </div>
             </forest-artwork>
-            <div class="sports-masthead sports-facts-masthead sports-lettering-{{$root.deckClub.lettering}}" ng-if="$root.deckClub &amp;&amp; $root.deckClub.id !== 'mets' &amp;&amp; $root.deckClub.id !== 'yankees'">
-                <div class="sports-masthead-title"><div class="sports-stadium-frame"><img class="sports-stadium-thumb" ng-src="deck-assets/sports/{{$root.deckClub.id}}-stadium-optimized.webp" alt="{{$root.deckClub.venue}}" width="96" height="54"></div><div class="sports-name-lockup"><span>{{$root.deckClub.city}} · EST. {{$root.deckClub.established}}</span><strong>{{$root.deckClub.short}}</strong></div></div><div class="sports-facts"><div class="sports-venue"><strong>{{$root.deckClub.venue}}</strong><span>OPENED {{$root.deckClub.opened}}<b class="sports-mobile-year"> · EST. {{$root.deckClub.established}}</b></span></div><div class="sports-title-banner"><strong>{{$root.deckClub.titles}}</strong><small>{{$root.deckClub.championshipLabel}}<br />{{$root.deckClub.titles === 1 ? 'CHAMPIONSHIP' : 'CHAMPIONSHIPS'}}</small></div></div>
-                <svg class="sports-motif" viewBox="0 0 120 120" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path ng-attr-d="{{$root.deckClub.motif}}"></path></svg>
-            </div>
-            <div class="mets-masthead sports-facts-masthead" ng-if="$root.deckTheme === 'mets'"><div class="sports-masthead-title"><div class="sports-stadium-frame"><img class="sports-stadium-thumb" ng-src="deck-assets/sports/mets-stadium-optimized.webp" alt="{{$root.deckClub.venue}}" width="96" height="54"></div><div class="sports-name-lockup"><small>{{$root.deckClub.city}} · EST. {{$root.deckClub.established}}</small><strong>Mets</strong></div></div><div class="sports-facts"><div class="sports-venue"><strong>{{$root.deckClub.venue}}</strong><span>OPENED {{$root.deckClub.opened}}<b class="sports-mobile-year"> · EST. {{$root.deckClub.established}}</b></span></div><div class="sports-title-banner"><strong>{{$root.deckClub.titles}}</strong><small>{{$root.deckClub.championshipLabel}}<br />{{$root.deckClub.titles === 1 ? 'CHAMPIONSHIP' : 'CHAMPIONSHIPS'}}</small></div></div><svg class="mets-skyline" viewBox="0 0 360 100" fill="currentColor" aria-hidden="true"><path d="M0 100V82h18V54h17v28h10V35h22v47h13V58h18v24h12V20h25v62h12V43h21v39h14V9h20v73h12V50h25v32h12V32h17v50h13V64h19v18h12V48h24v34h12V72h18v28Z"/><path d="M119 20V8h5v12M189 9V0h5v9"/><path d="M0 90Q180 25 360 90" fill="none" stroke="currentColor" stroke-width="3"/></svg></div>
-            <section class="yankees-masthead sports-facts-masthead" ng-if="$root.deckTheme === 'yankees'" aria-label="Yankees heritage"><div class="yankees-masthead-art"><svg class="yankees-stadium-lines" viewBox="0 0 420 110" fill="none" aria-hidden="true">
+            <header class="sports-masthead sports-facts-masthead sports-lettering-{{$root.deckClub.lettering}}"
+                ng-if="$root.deckClub" ng-class="{'mets-masthead': $root.deckClub.id === 'mets', 'yankees-masthead': $root.deckClub.id === 'yankees'}"
+                aria-label="{{$root.deckClub.name}} heritage">
+                <div class="sports-venue-art" aria-hidden="true">
+                    <img ng-src="deck-assets/sports/{{$root.deckClub.id}}-stadium-optimized.webp" alt="">
+                </div>
+                <div class="sports-masthead-title">
+                    <div class="sports-name-lockup">
+                        <span>{{$root.deckClub.city}} · Est. {{$root.deckClub.established}}</span>
+                        <strong>{{$root.deckClub.short}}</strong>
+                    </div>
+                </div>
+                <div class="sports-facts">
+                    <div class="sports-venue"><strong>{{$root.deckClub.venue}}</strong><span>Opened {{$root.deckClub.opened}}</span></div>
+                    <div class="sports-title-banner"><strong>{{$root.deckClub.titles}}</strong><small>{{$root.deckClub.championshipLabel}}<br>{{$root.deckClub.titles === 1 ? 'CHAMPIONSHIP' : 'CHAMPIONSHIPS'}}</small></div>
+                </div>
+                <svg class="sports-motif" ng-if="$root.deckClub.id !== 'mets' &amp;&amp; $root.deckClub.id !== 'yankees'" viewBox="0 0 120 120" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+                    <path ng-attr-d="{{$root.deckClub.motif}}"></path>
+                </svg>
+                <svg ng-if="$root.deckClub.id === 'mets'" class="mets-skyline" viewBox="0 0 360 100" fill="currentColor" aria-hidden="true"><path d="M0 100V82h18V54h17v28h10V35h22v47h13V58h18v24h12V20h25v62h12V43h21v39h14V9h20v73h12V50h25v32h12V32h17v50h13V64h19v18h12V48h24v34h12V72h18v28Z"/><path d="M119 20V8h5v12M189 9V0h5v9"/><path d="M0 90Q180 25 360 90" fill="none" stroke="currentColor" stroke-width="3"/></svg>
+                <div ng-if="$root.deckClub.id === 'yankees'" class="yankees-masthead-art"><svg class="yankees-stadium-lines" viewBox="0 0 420 110" fill="none" aria-hidden="true">
     <path d="M12 102V57h20v45m12 0V36h18v66m14 0V19h22v83m15 0V44h21v58m15 0V30h20v72m15 0V12h25v90m16 0V34h20v68m14 0V20h22v82m15 0V46h21v56m13 0V33h18v69m14 0V54h22v48" stroke="currentColor" stroke-width="2" />
     <path d="M8 103h404M26 55h48m15-20h39m83-27h41m17 25h39M0 108h420" stroke="currentColor" stroke-width="1" />
     <path d="M210 12V0m-5 7h10" stroke="currentColor" stroke-width="2" />
-  </svg></div><div class="sports-masthead-title yankees-masthead-lockup"><div class="sports-stadium-frame"><img class="sports-stadium-thumb" ng-src="deck-assets/sports/yankees-stadium-optimized.webp" alt="{{$root.deckClub.venue}}" width="96" height="54"></div><div class="sports-name-lockup"><span>NEW YORK · EST. {{$root.deckClub.established}}</span><strong>Yankees</strong></div></div><div class="sports-facts"><div class="sports-venue"><strong>{{$root.deckClub.venue}}</strong><span>OPENED {{$root.deckClub.opened}}<b class="sports-mobile-year"> · EST. {{$root.deckClub.established}}</b></span></div><div class="sports-title-banner"><strong>{{$root.deckClub.titles}}</strong><small>{{$root.deckClub.championshipLabel}}<br />{{$root.deckClub.titles === 1 ? 'CHAMPIONSHIP' : 'CHAMPIONSHIPS'}}</small></div></div></section>
+  </svg></div>
+            </header>
             <header class="usa-masthead" ng-if="$root.deckTheme === 'independence'" aria-label="USA: American flag and monuments"><h1>USA</h1></header>
             <div class="deck-overview-heading">
                 <div>
