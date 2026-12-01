@@ -38,6 +38,16 @@ async function resizeApplicationWindow(width: number, height: number) {
       && window.matchMedia(expected.short ? "(max-height: 760px)" : "(min-height: 761px)").matches,
     { compact: width <= 1100, short: height <= 760 })
   }, { timeout: 5000, interval: 50, timeoutMsg: `Timed out applying the ${width}×${height} responsive layout` })
+
+  let previousWidth = (await bounds("torrent-sidebar")).width
+  let stableSamples = 0
+  await browser.waitUntil(async () => {
+    await browser.pause(100)
+    const currentWidth = (await bounds("torrent-sidebar")).width
+    stableSamples = Math.abs(currentWidth - previousWidth) < .5 ? stableSamples + 1 : 0
+    previousWidth = currentWidth
+    return stableSamples >= 2
+  }, { timeout: 5000, interval: 50, timeoutMsg: `Timed out waiting for the ${width}×${height} sidebar to settle` })
 }
 
 async function chooseSize(label: string) {
