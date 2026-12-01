@@ -5,6 +5,15 @@ const fs = require('node:fs')
 const vm = require('node:vm')
 const ts = require('typescript')
 
+function loadModule(filename, globals = {}) {
+  const source = ts.transpileModule(fs.readFileSync(filename, 'utf8'), {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, esModuleInterop: true },
+  }).outputText
+  const exports = {}
+  vm.runInNewContext(source, { exports, ...globals }, { filename })
+  return exports
+}
+
 test('repeated save notices stay in one place and expire after the latest save', () => {
   const timers = new Set()
   const timeout = fn => { timers.add(fn); return fn }
@@ -12,12 +21,8 @@ test('repeated save notices stay in one place and expire after the latest save',
   const scope = { $on() {} }
   let notify
   const root = { $on(_name, callback) { notify = callback; return () => {} } }
-  const source = ts.transpileModule(fs.readFileSync('src/renderer/app/directives/notifications-center/notifications-center.controller.ts', 'utf8'), {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 },
-  }).outputText
-  const exports = {}
   const bridge = { updates: { onStatus() {} }, certificates: { onChallenge() {} } }
-  vm.runInNewContext(source, { exports, window: { electorrent: bridge } })
+  const exports = loadModule('src/renderer/app/directives/notifications-center/notifications-center.controller.ts', { window: { electorrent: bridge } })
   new exports.NotificationsCenterController(scope, root, timeout, {}, {}, {})
   const saved = { type: 'positive', title: 'Saved Settings', message: 'Your settings have been updated' }
   notify(null, saved)
@@ -44,11 +49,9 @@ function settingsPage(save = async () => {}) {
     getMeta: async () => ({ versions: {} }), getDefaultProtocolStatus: async () => false,
     setDefaultProtocolStatus: async () => {},
   } }
-  const exports = {}
-  const source = ts.transpileModule(fs.readFileSync('src/renderer/app/directives/settings-page/settings-page.controller.ts', 'utf8'), {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 },
-  }).outputText
-  vm.runInNewContext(source, { exports, window: { electorrent: bridge }, angular: { copy: value => ({ ...value }) }, console: { error() {} } })
+  const exports = loadModule('src/renderer/app/directives/settings-page/settings-page.controller.ts', {
+    window: { electorrent: bridge }, angular: { copy: value => ({ ...value }) }, console: { error() {} },
+  })
   new exports.SettingsPageController({ $server: server, $broadcast() {} }, scope, {}, {}, [], {
     whenReady: () => ready, getAllSettingsCopy: () => ({ servers: [server] }),
     saveAllSettings: async () => { writes++; await save() },
@@ -92,4 +95,53 @@ test('a failed settings write allows the user to retry', async () => {
   page.scope.save()
   await flush()
   assert.equal(page.writes(), 2)
+})
+
+test('switching from a saved theme to System uses the OS appearance immediately', async () => {
+  const catalog = loadModule('src/shared/deck-themes.ts')
+  const scopeListeners = {}
+  const scope = {
+    $root: { $on() {} }, $applyAsync() {},
+    $on(name, callback) { scopeListeners[name] = callback },
+  }
+  const document = {
+    documentElement: { dataset: {} },
+    querySelectorAll: () => ['dark', 'light'].map(deckBaseTheme => ({ dataset: { deckBaseTheme } })),
+  }
+  let osChanged
+  const window = {
+    addEventListener() {},
+    matchMedia: () => ({ matches: false }),
+    electorrent: {
+      app: { initialTheme: 'dark' },
+      settings: { onSystemThemeChanged(callback) { osChanged = callback } },
+    },
+  }
+  const { AppThemeController } = loadModule('src/renderer/app/directives/app-theme/app-theme.controller.ts', {
+    window, document, require: () => catalog,
+  })
+  new AppThemeController(scope, {
+    whenReady: () => Promise.resolve(), getAllSettings: () => ({ ui: { theme: 'darkhand' } }),
+  })
+  await flush()
+  assert.equal(document.documentElement.dataset.theme, 'darkhand')
+  scopeListeners['new:settings'](null, { ui: { theme: 'system' } })
+  assert.equal(document.documentElement.dataset.theme, 'light')
+  osChanged('dark')
+  assert.equal(document.documentElement.dataset.theme, 'dark')
+})
+
+test('native window colors and theme picker assets match the installed palettes', () => {
+  const path = require('node:path')
+  const catalog = loadModule('src/shared/deck-themes.ts')
+  const dependencies = { '@shared/deck-themes': catalog, fs: { existsSync: () => true }, path, electron: { nativeTheme: { shouldUseDarkColors: false } } }
+  const themes = loadModule('src/main/lib/themes.ts', { __dirname, require: name => dependencies[name] })
+  const lightPalettes = new Set(['light', 'forest', 'valentine', 'st-patricks', 'independence', 'system'])
+  const choices = themes.default()
+  assert.deepEqual(Array.from(choices, choice => choice.basename), ['system', ...catalog.DECK_THEME_ORDER])
+  for (const { basename, css } of choices) {
+    const expected = lightPalettes.has(basename) ? 'light' : 'dark'
+    assert.equal(themes.resolveTheme(basename), expected, basename)
+    assert.equal(path.parse(css).name, expected, basename)
+  }
 })
