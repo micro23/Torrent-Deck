@@ -33,9 +33,18 @@ async function resizeApplicationWindow(width: number, height: number) {
   await browser.waitUntil(async () => {
     const puppeteer = await browser.getPuppeteer()
     const page = (await puppeteer.pages()).find(candidate => candidate.url().startsWith("file:"))
-    return page?.evaluate(expected =>
-      window.matchMedia(expected.compact ? "(max-width: 1100px)" : "(min-width: 1101px)").matches
-      && window.matchMedia(expected.short ? "(max-height: 760px)" : "(min-height: 761px)").matches,
+    return page?.evaluate(async expected => {
+      const matches = window.matchMedia(expected.compact ? "(max-width: 1100px)" : "(min-width: 1101px)").matches
+        && window.matchMedia(expected.short ? "(max-height: 760px)" : "(min-height: 761px)").matches
+      if (!matches) return false
+
+      await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())))
+      const sidebar = document.querySelector("torrent-sidebar")
+      if (!sidebar) return false
+      return !sidebar.getAnimations().some(animation =>
+        (animation as Animation & { transitionProperty?: string }).transitionProperty === "width"
+        && animation.playState !== "finished")
+    },
     { compact: width <= 1100, short: height <= 760 })
   }, { timeout: 5000, interval: 50, timeoutMsg: `Timed out applying the ${width}×${height} responsive layout` })
 
