@@ -2,7 +2,13 @@
 
 Reviewed October 24, 2026. Electorrent fork created October 4 at 02:12:11 UTC.
 Reference baseline: `619328af5f8549d6b7068fd228c61329f928b765` (1.0.73).
-Latest reference reviewed: Deluge Deck 1.0.109 at `d8a8cf6`.
+Latest theme reference reviewed is Deluge Deck 1.0.111 at `0a993af`.
+
+## November 30, 2026 — all 38 themes
+
+Torrent-Deck 2.19.33 imports the Deluge Deck 1.0.111 theme styles and every published gallery preview. The eight regular themes use the updated materials, including Darkhand’s blue instrumentation and Terminal’s charcoal CRT frame. The six holiday themes use the refreshed telemetry, selection, and dialog colors. The 24 sports themes use full-width venue artwork, team-specific masthead typography, scorecards, and Details title bars.
+
+The importer adapts WebUI selectors to the desktop library, Details, and Add Torrent controls. Window chrome, stacked views in short windows, and the measured torrent list use the desktop layouts.
 
 ## November 30, 2026 — Deluge Deck 1.0.106–1.0.109
 
@@ -95,10 +101,10 @@ its accurate 1.0.95 material baseline.
 
 ## Theme material port
 
-All 38 theme choices share `src/shared/deck-themes.ts`. Current source materials
-are imported from 18 reference CSS files into `deck-reference.less`, with the
-native Angular/Electron geometry in `deck-reference-adapter.less`. The importer
-also refreshes local artwork, fonts, club metadata and 1.0.89 gallery previews. Run:
+All 38 theme choices share `src/shared/deck-themes.ts`. The importer takes materials
+from 25 reference stylesheets and writes `deck-reference.less`. The native
+Angular/Electron geometry is in `deck-reference-adapter.less`. It also refreshes
+local artwork, fonts, club metadata, and all published gallery previews.
 
 ```sh
 node scripts/sync-deck-reference.mjs /absolute/path/to/reference-copy
@@ -108,9 +114,8 @@ npm run build
 The importer only writes to Electorrent. Artwork, fonts, sport logos, stadiums,
 card ornaments and gallery previews are local assets. Sports have their actual
 club wordmarks, motifs and mastheads; Mets retains its bespoke skyline/cap mark.
-Terminal retains its existing CRT implementation, with a transparent native
-window drag region across its top edge. Search and buttons are excluded from
-that region.
+Terminal uses the new CRT surfaces with a transparent native window drag region
+across its top edge. Search and buttons stay interactive beneath the bezel.
 
 The desktop adaptation retains Electorrent's selected-torrent Start/Pause
 controls alongside global Pause/Resume, Add torrent, preferences, its native

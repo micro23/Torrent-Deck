@@ -21,7 +21,7 @@
 </div>
 <p class="upload-file-empty" ng-if="ctl.query.trim() && !ctl.matchingFiles.length">No matching files.</p>
 <div class="ui divided list upload-files-list upload-files-scroll">
-    <div class="item upload-file-row" ng-repeat="node in ctl.visibleFileTree track by node.id" ng-style="{'--file-level': ctl.query.trim() ? 0 : node.level}" data-upload-file-path="{{ node.path }}">
+    <div class="item upload-file-row" ng-repeat="node in ctl.visibleFileTree track by node.id" ng-class="{'upload-file-folder': node.children.length}" ng-style="{'--file-level': ctl.query.trim() ? 0 : node.level}" data-upload-file-path="{{ node.path }}">
         <button ng-if="node.children.length" type="button" class="upload-folder-toggle"
             ng-click="ctl.toggleFolder(node)" aria-expanded="{{ !node.collapsed }}"
             aria-label="{{ node.collapsed ? 'Expand' : 'Collapse' }} {{ node.name }}">

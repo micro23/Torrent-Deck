@@ -280,7 +280,7 @@ export abstract class Torrent implements TorrentProps {
     static COL_STATE = new Column({
       name: 'State',
       enabled: true,
-      template: '{{torrent.manualStatusText()}}',
+      template: '<span class="table-state-badge" ng-class="(torrent.manualStatusText() | lowercase)">{{torrent.manualStatusText()}}</span>',
       attribute: 'statusMessage',
       sort: Column.ALPHABETICAL
     })

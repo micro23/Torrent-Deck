@@ -121,7 +121,7 @@ html[data-theme="matrix"][data-theme] body #page-torrents .matrix-mark i { font-
 html[data-theme="matrix"][data-theme] body #page-torrents i.icon { font-family:icons !important; }
 html[data-theme="matrix"][data-theme] body #page-torrents .main-content > div { position:relative; z-index:1; }
 /* Darkhand's clean inset shell, compact content-sized table and empty details. */
-html[data-theme="darkhand"][data-theme] body .main.wrapper { background:#0d1014 !important; }
+html[data-theme="darkhand"][data-theme] body .main.wrapper { background:var(--bg) !important; }
 html[data-theme="darkhand"][data-theme] body #page-torrents { padding:16px 16px 0; }
 html[data-theme="darkhand"][data-theme] body torrent-sidebar { left:16px; top:16px; bottom:12px; width:248px; }
 /* The native sidebar wrapper must not show square gray corners behind the card. */
@@ -144,7 +144,7 @@ html[data-theme="darkhand"][data-theme] body #page-torrents .deck-sidebar-add { 
 html[data-theme="darkhand"][data-theme] body #page-torrents .main-panel { width:calc(100% - var(--torrent-sidebar-width) - 16px); }
 html[data-theme="darkhand"][data-theme] body #page-torrents .deck-overview { padding:52px 0 16px; }
 html[data-theme="darkhand"][data-theme] body #page-torrents .main-content { flex:0 1 auto; min-height:0 !important; max-height:calc(100vh - 300px); margin:0 0 16px !important; border-radius:18px; }
-html[data-theme="darkhand"][data-theme] body #page-torrents #torrentTable th { background:var(--surface) !important; text-transform:uppercase; letter-spacing:.06em; }
+html[data-theme="darkhand"][data-theme] body #page-torrents #torrentTable th { background:var(--surface-2) !important; text-transform:uppercase; letter-spacing:.06em; }
 html[data-theme="darkhand"][data-theme] body #page-torrents #torrentTable tbody td { height:34px; }
 html[data-theme="darkhand"][data-theme] body #page-torrents .status-bar { margin:auto 0 12px; }
 html[data-theme="darkhand"][data-theme] body #page-torrents .deck-progress-track { height:14px !important; }
@@ -290,7 +290,7 @@ html[data-theme="darkhand"][data-theme] body #page-torrents .dh-stat > i { font-
 html[data-theme="darkhand"][data-theme] body #page-torrents .dh-plot svg { height:125px; width:100%; }
 html[data-theme="darkhand"][data-theme] body #page-torrents .dh-overview .dh-stat strong { font-size:18px; }
 html[data-theme="darkhand"][data-theme] body #page-torrents .dh-switches button { cursor:pointer; }
-html[data-theme="darkhand"][data-theme] body #page-torrents .torrent-details-panel { border:1px solid var(--line); border-radius:18px; margin-bottom:16px; background:var(--surface); }
+html[data-theme="darkhand"][data-theme] body #page-torrents .torrent-details-panel { border:1px solid var(--line); border-radius:18px; margin-bottom:16px; background:var(--dh-panel-finish); }
 html[data-theme="mets"][data-theme] body #page-torrents .mets-masthead { flex:0 0 auto; min-height:60px; margin:0 0 9px; }
 html[data-theme="mets"][data-theme] body #page-torrents .sports-motif { max-width:120px; max-height:120px; }
 html[data-theme]:not([data-theme="terminal"]) body #page-torrents .terminal-session-actions {
@@ -425,7 +425,7 @@ html[data-theme="darkhand"][data-theme] body #page-torrents .dh-switches {
 html[data-theme="darkhand"][data-theme] body #page-torrents .dh-switches > div { display:flex; align-items:center; gap:5px; white-space:nowrap; }
 html[data-theme="darkhand"][data-theme] body #page-torrents .dh-switches > div > div { display:flex; gap:0; padding:2px; border:1px solid var(--line); border-radius:8px; background:var(--surface-2); }
 html[data-theme="darkhand"][data-theme] body #page-torrents .dh-switches button { height:25px; min-height:25px; padding:0 7px; border:0; border-radius:6px; background:transparent; color:var(--muted); font-size:10px; }
-html[data-theme="darkhand"][data-theme] body #page-torrents .dh-switches button[aria-pressed="true"] { background:var(--surface-3); color:var(--text); box-shadow:inset 0 0 0 1px var(--line-strong); }
+html[data-theme="darkhand"][data-theme] body #page-torrents .dh-switches button[aria-pressed="true"] { background:var(--cyan); color:var(--accent-fg); }
 @media(max-width:1250px) {
     html[data-theme="darkhand"][data-theme] body #page-torrents .deck-control-strip {
         grid-template-columns:minmax(0,1fr) minmax(210px,32%) minmax(0,1fr);
@@ -721,7 +721,16 @@ html[data-theme] body #page-torrents #torrentTable .torrent-name-content {
 }
 
 // Darkhand's rail is fixed across the window rather than scaled with the table.
-html[data-theme="darkhand"][data-theme] body #page-torrents .status-bar { zoom:1; min-height:34px; }
+html[data-theme="darkhand"][data-theme] body #page-torrents .status-bar {
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 30;
+    width: 100%;
+    min-height: 34px;
+    padding: 0 24px;
+    margin: 0 !important;
+    zoom: 1;
+}
 html[data-theme="darkhand"][data-theme] body #page-torrents torrent-sidebar { bottom:46px; }
 
 // The CRT reference renders disk, live sync and the server's public IP as text.
@@ -842,10 +851,18 @@ html[data-theme="ocean"] body #page-torrents torrent-details-panel .torrent-deta
     color:var(--cyan) !important;
 }
 html[data-theme="sunset"] body #page-torrents torrent-details-panel .torrent-details-tabs.ui.menu {
-    background:#382935 !important;
+    background:var(--sunset-grain),#e8c18e !important;
 }
 html[data-theme="sunset"] body #page-torrents torrent-details-panel .torrent-details-tabs.ui.menu .torrent-details-tab-list > .item.active {
-    background:#f5c49b !important;
-    color:#351d2c !important;
-    box-shadow:inset 0 -3px #cc7b6b !important;
+    background:#783323 !important;
+    color:#fff3d7 !important;
+    box-shadow:inset 0 -3px #d69b60 !important;
+}
+html[data-theme="sunset"] body #page-torrents .torrent-details-titlebar .torrent-details-heading > .icon {
+    color:inherit;
+}
+@media (max-height:760px) {
+    html[data-theme="sunset"] body #page-torrents torrent-details-panel .torrent-details-titlebar {
+        padding:4px 10px;
+    }
 }

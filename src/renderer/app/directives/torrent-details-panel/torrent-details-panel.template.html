@@ -1,9 +1,11 @@
 <div class="torrent-details-panel" data-role="torrent-details-panel" ng-if="ctl.scope.isOpen">
   <div class="torrent-details-panel-resizer" ng-mousedown="ctl.startResizing($event)"></div>
-  <h2 class="torrent-details-heading" ng-if="ctl.scope.torrent" title="{{ ctl.scope.torrent.name }}">
-    <i class="file alternate outline icon" aria-hidden="true"></i>
-    <span>{{ ctl.scope.torrent.name }}</span>
-  </h2>
+  <header class="torrent-details-titlebar" ng-if="ctl.scope.torrent">
+    <h2 class="torrent-details-heading" title="{{ ctl.scope.torrent.name }}">
+      <i class="file alternate outline icon" aria-hidden="true"></i>
+      <span>{{ ctl.scope.torrent.name }}</span>
+    </h2>
+  </header>
   <div class="ui top attached tabular menu torrent-details-tabs">
     <div class="menu torrent-details-tab-list" role="tablist" aria-label="Torrent details" ng-keydown="ctl.navigateTabs($event)">
       <button

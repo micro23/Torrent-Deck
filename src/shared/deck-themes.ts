@@ -1,4 +1,4 @@
-// Synced from micro23/deluge-deck 1.0.109 · d8a8cf6.
+// Synced from micro23/deluge-deck 1.0.111 · 0a993af.
 import type { DeckThemeId } from './ipc-contract';
 export const DECK_THEME_ORDER: DeckThemeId[] = [
     "darkhand",
