@@ -169,6 +169,11 @@ html[data-theme="sunset"][data-theme] body #page-torrents {
             border-radius: 0; border-right: 1px solid #c09069; padding: 4px 8px; color: #492e24;
         }
         .sidebar-scroll > .nav .nav-item .label { flex: none; }
+        .sidebar-scroll > :is(#torrent-sidebar-labels, #torrent-sidebar-trackers) .filter.label {
+            max-height: 3.5rem;
+            overflow-y: auto;
+            overscroll-behavior-y: contain;
+        }
         .torrent-sidebar-footer { min-height: 38px; padding: 0 10px !important; background: transparent !important; }
     }
 }
