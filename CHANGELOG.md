@@ -1,5 +1,11 @@
 # Changes since the Electorrent fork
 
+## 2.19.34 — client controls, System theme and macOS packaging
+
+- Restore the Stop command in µTorrent and refresh torrent properties after saving a ratio limit.
+- Apply the current OS appearance immediately when switching to System. Match native window colors to the Forest and Independence themes.
+- Verify the versioned universal macOS ZIP before publishing and check that it contains both Intel and Apple Silicon builds.
+
 ## 2.19.33 — all 38 themes refreshed
 
 - Sync the eight regular themes, six holiday themes, and 24 sports themes with Deluge Deck 1.0.111. Replace every gallery preview with its matching reference image.
