@@ -22,8 +22,9 @@
   >
     <thead>
       <tr sorting mode="ctl.scope.resizeProfile" on-sort-change="ctl.changeSorting($event)" default-sort-key="url" default-sort-order="false" sort-key-prefix="torrent-details-trackers.sort-key" sort-order-prefix="torrent-details-trackers.sort-desc">
-        <th ng-repeat="column in ctl.scope.columns track by column.id" rz-col="column.id" data-col="{{ column.id }}" sort-header sort-key="column.id">
+        <th ng-repeat="column in ctl.scope.columns track by column.id" rz-col="column.id" data-col="{{ column.id }}" aria-label="{{ column.label }}" title="{{ column.label }}" sort-header sort-key="column.id">
           <span class="torrent-details-table-header-label">{{ column.label }}</span>
+          <span class="torrent-details-table-header-compact-label" aria-hidden="true">{{ column.compactLabel }}</span>
         </th>
         <th id="torrentDetailsTrackersActions" class="torrent-details-tracker-actions" ng-if="ctl.canManageTrackers()">Actions</th>
       </tr>

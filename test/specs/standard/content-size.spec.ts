@@ -1,4 +1,6 @@
 import chai from "chai"
+import fs from "node:fs"
+import path from "node:path"
 import { $, $$, browser } from "@wdio/globals"
 import { configureSpec, getTestFixture } from "../../framework/fixture"
 import { eventually } from "../../e2e/eventually"
@@ -9,6 +11,53 @@ import type { Torrent } from "../../e2e"
 import { createTorrentFile } from "../../torrent"
 
 const { assert } = chai
+const themeAuditDirectory = process.env.ELECTORRENT_THEME_AUDIT_DIR
+
+async function captureThemeScreenshot(theme: string, layout: string) {
+  if (!themeAuditDirectory) return
+  fs.mkdirSync(themeAuditDirectory, { recursive: true })
+  await browser.saveScreenshot(path.join(themeAuditDirectory, `${theme}-${layout}.png`))
+}
+
+async function dismissSettingsNotice() {
+  const close = $("#notifications .notification .close")
+  if (await close.isDisplayed()) await close.click()
+}
+
+async function resizeApplicationWindow(width: number, height: number) {
+  await browser.electron.execute((electron, size) => {
+    const window = electron.BrowserWindow.getAllWindows().find(candidate => candidate.webContents.getURL().startsWith("file:"))
+    if (!window) throw new Error("Electron app window not found")
+    window.setSize(size.width, size.height)
+  }, { width, height })
+  await browser.waitUntil(async () => {
+    const puppeteer = await browser.getPuppeteer()
+    const page = (await puppeteer.pages()).find(candidate => candidate.url().startsWith("file:"))
+    return page?.evaluate(async expected => {
+      const matches = window.matchMedia(expected.compact ? "(max-width: 1100px)" : "(min-width: 1101px)").matches
+        && window.matchMedia(expected.short ? "(max-height: 760px)" : "(min-height: 761px)").matches
+      if (!matches) return false
+
+      await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())))
+      const sidebar = document.querySelector("torrent-sidebar")
+      if (!sidebar) return false
+      return !sidebar.getAnimations().some(animation =>
+        (animation as Animation & { transitionProperty?: string }).transitionProperty === "width"
+        && animation.playState !== "finished")
+    },
+    { compact: width <= 1100, short: height <= 760 })
+  }, { timeout: 5000, interval: 50, timeoutMsg: `Timed out applying the ${width}×${height} responsive layout` })
+
+  let previousWidth = (await bounds("torrent-sidebar")).width
+  let stableSamples = 0
+  await browser.waitUntil(async () => {
+    await browser.pause(100)
+    const currentWidth = (await bounds("torrent-sidebar")).width
+    stableSamples = Math.abs(currentWidth - previousWidth) < .5 ? stableSamples + 1 : 0
+    previousWidth = currentWidth
+    return stableSamples >= 2
+  }, { timeout: 5000, interval: 50, timeoutMsg: `Timed out waiting for the ${width}×${height} sidebar to settle` })
+}
 
 async function chooseSize(label: string) {
   const view = $("//button[contains(@class,'title-bar-menu-trigger') and normalize-space(.)='View']")
@@ -118,6 +167,8 @@ describe("main content size", function () {
       await this.app.settingsSave()
       await this.app.torrentsPageIsVisible()
       assert.equal(await $("html").getAttribute("data-theme"), theme)
+      await dismissSettingsNotice()
+      await captureThemeScreenshot(theme, "dashboard-full")
       if (theme === "valentine") {
         // Rounded form controls and the Settings panel use different theme radii.
         // Check both corners of the panel through their actual pointer targets.
@@ -178,8 +229,29 @@ describe("main content size", function () {
           await eventually(() => panel.$("[data-role='torrent-details-trackers']").getText()).contains(trackerUrl)
           assert.isAbove((await bounds("#torrentDetailsTrackersTable thead th[data-col='url']")).width, 30, `${theme}: URL column available`)
           await assertFits(".torrent-details-trackers-content", theme)
+          await captureThemeScreenshot(theme, "details-full")
+          await resizeApplicationWindow(1050, 760)
+          await assertFits(".torrent-details-trackers-content", `${theme} compact window`)
+          const compactLibraryHeadings = await $$("#torrentTable .library-heading-short")
+          assert.isAbove(await compactLibraryHeadings.length, 0, `${theme}: compact library headings are present`)
+          for (const heading of compactLibraryHeadings) {
+            assert.equal(await heading.isDisplayed(), true, `${theme}: compact library heading is visible`)
+            assert.notEqual(await heading.getText(), "", `${theme}: compact library heading has a label`)
+            assert.equal((await heading.getCSSProperty("white-space")).value, "nowrap", `${theme}: compact library heading stays on one line`)
+          }
+          const compactTrackerHeadings = await $$("#torrentDetailsTrackersTable .torrent-details-table-header-compact-label")
+          assert.equal(await compactTrackerHeadings.length, 10, `${theme}: all compact tracker headings are present`)
+          for (const heading of compactTrackerHeadings) {
+            assert.equal(await heading.isDisplayed(), true, `${theme}: compact tracker heading is visible`)
+            assert.notEqual(await heading.getText(), "", `${theme}: compact tracker heading has a label`)
+          }
+          await captureThemeScreenshot(theme, "details-compact")
         } finally {
-          await torrent.closeDetailsPanel()
+          try {
+            await torrent.closeDetailsPanel(20_000)
+          } finally {
+            await resizeApplicationWindow(1600, 900)
+          }
         }
       }
 

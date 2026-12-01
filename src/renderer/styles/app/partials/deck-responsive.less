@@ -115,6 +115,43 @@ html[data-theme="light"][data-theme] body #page-torrents .notebook-brand {
     }
 }
 
+// The desktop sidebar plus full tracker headings squeeze the library before
+// the narrow-screen breakpoint. Compact the shared chrome while retaining the
+// complete column data and the full accessible names.
+@media (min-width: 901px) and (max-width: 1100px) {
+    html[data-theme] body #page-torrents {
+        #torrentTable {
+            .library-heading-short { display: inline; white-space: nowrap; }
+            .library-heading-full { display: none; }
+
+            &.fit-columns thead th {
+                padding-inline: 2px 5px !important;
+                font-size: 10px !important;
+                letter-spacing: 0 !important;
+                white-space: nowrap !important;
+            }
+        }
+
+        #torrentDetailsTrackersTable thead th {
+            padding-inline: 3px !important;
+            font-size: 9px !important;
+            letter-spacing: 0 !important;
+            white-space: nowrap !important;
+        }
+        #torrentDetailsTrackersTable .torrent-details-table-header-label { display: none !important; }
+        #torrentDetailsTrackersTable .torrent-details-table-header-compact-label { display: inline !important; }
+    }
+
+    html[data-theme]:not([data-theme="terminal"], [data-theme="sunset"]) body #page-torrents {
+        --torrent-sidebar-width: 200px;
+
+        > torrent-sidebar {
+            width: var(--torrent-sidebar-width) !important;
+            max-width: var(--torrent-sidebar-width);
+        }
+    }
+}
+
 @media (max-width: 900px) {
     html[data-theme][data-theme][data-theme] body #page-torrents {
         --torrent-sidebar-width: 154px;

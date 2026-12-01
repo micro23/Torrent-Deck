@@ -9,6 +9,7 @@ import type { ModalController } from "@renderer/app/directives/modal/modal.contr
 interface TorrentDetailsTrackerColumn {
   id: keyof BittorrentTorrentDetailsTracker | "actions"
   label: string
+  compactLabel: string
   sortType: "alphabetical" | "numeric"
 }
 
@@ -50,16 +51,16 @@ export class TorrentDetailsTrackersTabController {
     private settingsService: SettingsService,
   ) {
     this.scope.columns = [
-      { id: "url", label: "URL", sortType: "alphabetical" },
-      { id: "status", label: "Status", sortType: "alphabetical" },
-      { id: "tier", label: "Tier", sortType: "numeric" },
-      { id: "peers", label: "Peers", sortType: "numeric" },
-      { id: "seeds", label: "Seeds", sortType: "numeric" },
-      { id: "leeches", label: "Leeches", sortType: "numeric" },
-      { id: "downloaded", label: "Downloaded", sortType: "numeric" },
-      { id: "lastAnnounce", label: "Last announce", sortType: "numeric" },
-      { id: "nextAnnounce", label: "Next announce", sortType: "numeric" },
-      { id: "message", label: "Message", sortType: "alphabetical" },
+      { id: "url", label: "URL", compactLabel: "URL", sortType: "alphabetical" },
+      { id: "status", label: "Status", compactLabel: "Status", sortType: "alphabetical" },
+      { id: "tier", label: "Tier", compactLabel: "Tier", sortType: "numeric" },
+      { id: "peers", label: "Peers", compactLabel: "Peers", sortType: "numeric" },
+      { id: "seeds", label: "Seeds", compactLabel: "Seeds", sortType: "numeric" },
+      { id: "leeches", label: "Leeches", compactLabel: "Leech", sortType: "numeric" },
+      { id: "downloaded", label: "Downloaded", compactLabel: "Down", sortType: "numeric" },
+      { id: "lastAnnounce", label: "Last announce", compactLabel: "Last", sortType: "numeric" },
+      { id: "nextAnnounce", label: "Next announce", compactLabel: "Next", sortType: "numeric" },
+      { id: "message", label: "Message", compactLabel: "Msg", sortType: "alphabetical" },
     ]
     this.scope.trackers = []
     this.scope.sortedTrackers = []
