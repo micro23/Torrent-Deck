@@ -15,6 +15,7 @@ export type CallbackFunc<T = unknown> = (err: unknown, val: T) => void
 
 export interface BittorrentRuntime {
     readonly actions: TorrentActionItem[]
+    readonly additionalActions?: readonly string[]
     connect(server: BittorrentServerConfig): Promise<TorrentClientConnection>
     getSnapshot(fullUpdate?: boolean): Promise<any>
     addTorrentUrl(uri: string, options?: TorrentUploadOptions): Promise<void>
