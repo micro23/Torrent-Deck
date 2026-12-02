@@ -269,6 +269,7 @@ const mainConfig = makeNodeConfig({
   name: 'main',
   entry: {
     main: path.resolve(__dirname, 'src/main/main.ts'),
+    'torrent-inspection-worker': path.resolve(__dirname, 'src/main/lib/bittorrent/clients/deluge/torrent-inspection-worker.ts'),
   },
   target: 'electron-main',
   tsConfig: 'src/main/tsconfig.json',

@@ -11,4 +11,14 @@ export class SettingsServersController {
     renameServer() {
         return this.onRenameServer();
     }
+
+    removeServer(event: MouseEvent, server: any) {
+        const row = (event.currentTarget as HTMLButtonElement).closest("tr");
+        const next = row?.nextElementSibling || row?.previousElementSibling;
+        this.onRemoveServer({ server });
+        if (this.settings.servers.includes(server)) return;
+        const focusTarget = next?.querySelector<HTMLButtonElement>("button[data-role='remove-server']")
+            || document.querySelector<HTMLButtonElement>('[data-role="settings-tab-servers"]');
+        requestAnimationFrame(() => focusTarget?.focus());
+    }
 }

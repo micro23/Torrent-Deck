@@ -58,3 +58,12 @@ export function sanitizeServerAddress<T extends SanitizableServerAddress>(server
         port: parsed.port ?? server.port,
     }
 }
+
+// Compare the effective server and account independently of display names,
+// authentication secrets, and other profile preferences.
+export function connectionIdentity(server: { id?: string; ip?: string; proto?: string; port?: number; path?: string; client?: string; user?: string } | null | undefined) {
+    if (!server) return ""
+    const { hostname, protocol, port } = parseServerAddressInput(server.ip, server.proto)
+    return JSON.stringify([server.id, server.client, protocol || server.proto, hostname.toLowerCase(), port ?? server.port,
+        (server.path || "").replace(/^\/+|\/+$/g, ""), server.user || ""])
+}

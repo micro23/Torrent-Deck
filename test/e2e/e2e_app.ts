@@ -542,6 +542,12 @@ export class App {
   }
 
   async settingsGotoTab(tab: string) {
+    const picker = $("#page-settings .settings-category-picker")
+    if (await picker.isDisplayed()) {
+      await picker.selectByAttribute("value", tab)
+      await $(`#page-settings-${tab}`).waitForDisplayed()
+      return
+    }
     const settingsTab = $(`#page-settings [data-role="settings-tab-${tab}"]`)
     await settingsTab.waitForDisplayed()
     const className = (await settingsTab.getAttribute("class")) || ""
@@ -567,7 +573,7 @@ export class App {
   }
 
   async settingsCancel() {
-    await this.clickSettingsControl("#page-settings .actions.footer a.deny")
+    await this.clickSettingsControl("#page-settings .actions.footer .deny")
     await this.settingsPageIsHidden()
     await this.waitForSettingsTransition()
   }

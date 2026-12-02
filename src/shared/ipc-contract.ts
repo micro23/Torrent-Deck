@@ -2,6 +2,12 @@ import type { TorrentActionItem } from "./torrent-actions"
 
 export type Unsubscribe = () => void
 
+export interface SpeedRecording {
+    now: number
+    interval: number
+    samples: number[][]
+}
+
 export interface ContextMenuItemModel {
     id?: string
     label: string
@@ -87,6 +93,7 @@ export interface TorrentMetadataFile {
 }
 
 export interface TorrentMetadata {
+    problem?: string
     name?: string
     infoHash?: string
     length?: number
@@ -295,6 +302,8 @@ export interface TorrentSpeedLimitOptions {
 export type TorrentUploadOptionsEnable = Partial<Record<keyof TorrentUploadOptions, boolean>>
 
 export interface TorrentClientFeatures {
+    readonly uploadDefaults?: Readonly<TorrentUploadOptions>
+    readonly requiresV1Magnet?: boolean
     readonly magnetLinks?: boolean
     readonly labels?: boolean
     readonly fileSelection?: boolean
@@ -341,6 +350,8 @@ export type BittorrentConnectResult =
     | { readonly ok: false; readonly error: BittorrentConnectionError }
 
 export interface ResolvedTorrentClientFeatures {
+    readonly uploadDefaults?: Readonly<TorrentUploadOptions>
+    readonly requiresV1Magnet: boolean
     readonly magnetLinks: boolean
     readonly labels: boolean
     readonly fileSelection: boolean
@@ -500,6 +511,7 @@ export interface ElectorrentBridge {
     bittorrent: {
         connect(server: BittorrentServerConfig): Promise<BittorrentConnectResult>
         disconnect(): Promise<void>
+        getSpeedHistory(minutes: number): Promise<SpeedRecording | null>
         getSnapshot(request?: BittorrentSnapshotRequest): Promise<any>
         addTorrentUrl(request: BittorrentAddTorrentUrlRequest): Promise<void>
         uploadTorrent(request: BittorrentUploadTorrentRequest): Promise<void>

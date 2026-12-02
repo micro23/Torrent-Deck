@@ -48,9 +48,9 @@
                         title="Disable insecure TLS" aria-label="Disable insecure TLS for {{server.getDisplayName()}}">
                     <i class="icon shield alternate"></i>
                 </button>
-                <button type="button" class="circular red ui icon mini button"
+                <button type="button" class="circular red ui icon mini button" data-role="remove-server"
                         title="Remove server" aria-label="Remove {{server.getDisplayName()}}"
-                        ng-click="ctl.onRemoveServer({server: server})"><i class="icon remove"></i></button>
+                        ng-click="ctl.removeServer($event, server)"><i class="icon remove"></i></button>
             </td>
         </tr>
     </tbody>

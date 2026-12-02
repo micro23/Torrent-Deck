@@ -1,4 +1,5 @@
 import type {
+    SpeedRecording,
     BittorrentFileSelection,
     BittorrentRenameTorrentEntryRequest,
     BittorrentServerConfig,
@@ -8,6 +9,8 @@ import type {
     BittorrentTorrentPeer,
     BittorrentTorrentDetailsTracker,
     TorrentUploadOptions,
+    TorrentMetadata,
+    NotificationPayload,
 } from "@shared/ipc-contract"
 import type { TorrentActionItem } from "@shared/torrent-actions"
 
@@ -17,9 +20,11 @@ export interface BittorrentRuntime {
     readonly actions: TorrentActionItem[]
     readonly additionalActions?: readonly string[]
     connect(server: BittorrentServerConfig): Promise<TorrentClientConnection>
+    inspectTorrentFile?(data: Uint8Array): Promise<TorrentMetadata>
+    getSpeedHistory?(minutes: number): Promise<SpeedRecording | null>
     getSnapshot(fullUpdate?: boolean): Promise<any>
-    addTorrentUrl(uri: string, options?: TorrentUploadOptions): Promise<void>
-    uploadTorrent(buffer: Uint8Array, filename: string, options?: TorrentUploadOptions): Promise<void>
+    addTorrentUrl(uri: string, options?: TorrentUploadOptions): Promise<void | NotificationPayload>
+    uploadTorrent(buffer: Uint8Array, filename: string, options?: TorrentUploadOptions): Promise<void | NotificationPayload>
     setLocation?(ids: string[], location: string): Promise<void>
     getTorrentDetails?(id: string): Promise<BittorrentTorrentDetailsData>
     getTorrentFiles?(id: string): Promise<BittorrentTorrentDetailsFile[]>

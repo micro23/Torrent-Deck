@@ -98,7 +98,7 @@
         ng-attr-value="{{ torrent.percent }}" aria-label="Torrent progress"></progress>
       <span><strong>{{ torrent.percent / 10 | number:1 }}%</strong> complete</span>
       <span ng-if="torrent.downloaded >= 0"><strong>{{ torrent.downloaded | bytes }}</strong> downloaded</span>
-      <span ng-if="torrent.isStatusDownloading() && (torrent.eta | eta)"><strong>{{ torrent.eta | eta }}</strong> remaining</span>
+      <span ng-if="torrent.isStatusDownloading() && (torrent.eta | eta:torrent.reportsLongEta)"><strong>{{ torrent.eta | eta:torrent.reportsLongEta }}</strong> remaining</span>
     </section>
     <div ng-if="!torrent" class="torrent-details-state torrent-details-message" data-role="torrent-details-message">
       <div class="torrent-details-state-content">

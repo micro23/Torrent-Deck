@@ -70,6 +70,8 @@ export class TorrentDetailsFilesTabController {
   matchCount = 0;
   renameTarget?: TorrentDetailsFileRow;
   renameName = "";
+  private renameServer?: string;
+  retryPriority?: { ids: Set<number>; priority: BittorrentFilePriority; torrentId: string; serverId: string };
 
   constructor(
     public scope: TorrentDetailsFilesTabScope,
@@ -101,7 +103,7 @@ export class TorrentDetailsFilesTabController {
     this.scope.$watchGroup(
       [() => this.scope.torrent, () => this.scope.refresh],
       () => {
-        if (!this.scope.loading && !this.scope.selectionUpdating) void this.load();
+        if (this.scope.torrent?.id !== this.torrentId || !this.scope.loading && !this.scope.selectionUpdating) void this.load();
       },
     );
     this.scope.$watchGroup(
@@ -131,6 +133,7 @@ export class TorrentDetailsFilesTabController {
 
   openRename(row: TorrentDetailsFileRow, event: MouseEvent) {
     event.stopPropagation();
+    this.renameServer = this.rootScope.$server?.id;
     this.renameTarget = row;
     this.renameName = row.data.name;
     this.scope.selectionError = null;
@@ -142,6 +145,10 @@ export class TorrentDetailsFilesTabController {
     const torrent = this.scope.torrent;
     if (!target || !client || !torrent || this.scope.selectionUpdating || !this.renameName.trim()) return;
 
+    if (this.renameServer !== this.rootScope.$server?.id || this.torrentId !== torrent.id) {
+      this.scope.selectionError = "The active transfer changed. Reopen Rename on the current transfer.";
+      return;
+    }
     this.requestId += 1;
     this.scope.loading = false;
     this.scope.selectionUpdating = true;
@@ -279,9 +286,9 @@ export class TorrentDetailsFilesTabController {
     const sortKey = column?.id || "name";
     const sortType = column?.sortType || (sortKey === "name" || sortKey === "path" ? "alphabetical" : "numeric");
     const files = this.scope.files?.items || [];
-    const terms = this.fileSearch.trim().toLowerCase().split(/\s+/).filter(Boolean);
+    const terms = this.fileSearch.trim().normalize("NFC").toLowerCase().split(/\s+/).filter(Boolean);
     this.matchingFiles = terms.length || this.fileFilter !== "all" ? files.filter(file => {
-      const path = (file.path || file.name || "").toLowerCase();
+      const path = (file.path || file.name || "").normalize("NFC").toLowerCase();
       const wanted = file.wanted !== false;
       return (this.fileFilter === "all" || wanted === (this.fileFilter === "wanted")) && terms.every(term => path.includes(term));
     }) : files;
@@ -444,6 +451,13 @@ export class TorrentDetailsFilesTabController {
     }
   }
 
+  retryFilePriority() {
+    const pending = this.retryPriority;
+    if (!pending || pending.torrentId !== this.scope.torrent?.id || pending.serverId !== this.rootScope.$server?.id) return;
+    const files = this.scope.files.items.filter(file => pending.ids.has(file.index));
+    return this.updateFilePriority(files, pending.priority);
+  }
+
   private async updateFilePriority(files: TorrentDetailsFileItem[], priority: BittorrentFilePriority) {
     const client = this.rootScope.$btclient;
     const torrent = this.scope.torrent;
@@ -451,6 +465,8 @@ export class TorrentDetailsFilesTabController {
       return;
     }
 
+    const serverId = this.rootScope.$server?.id;
+    this.retryPriority = undefined;
     const previous = files.map((file) => ({
       file,
       priority: file.priority,
@@ -472,7 +488,7 @@ export class TorrentDetailsFilesTabController {
       await client.setTorrentFilePriority(torrent, files, priority);
       await this.load();
     } catch (err) {
-      if (this.destroyed) return;
+      if (this.destroyed || this.scope.torrent?.id !== torrent.id || this.rootScope.$server?.id !== serverId) return;
       previous.forEach((entry) => {
         entry.file.priority = entry.priority;
         entry.file.priorityId = entry.priorityId;
@@ -480,6 +496,19 @@ export class TorrentDetailsFilesTabController {
       });
       this.scope.selectionError = err && err.message ? err.message : "Failed to update file priority";
       this.sortFiles();
+      // Read the partial result before retrying so a confirmed file that another
+      // client subsequently changes is not part of the next priority write.
+      const requested = new Set(files.map(file => file.index));
+      const refreshed = await this.load();
+      if (this.destroyed || this.scope.torrent?.id !== torrent.id || this.rootScope.$server?.id !== serverId) return;
+      if (!refreshed) return;
+      const current = this.scope.files.items.filter(file => requested.has(file.index));
+      const remaining = current.filter(file => this.priorityForFile(file)?.id !== priority.id);
+      if (remaining.length) {
+        this.retryPriority = { ids: new Set(remaining.map(file => file.index)), priority, torrentId: torrent.id, serverId };
+      } else if (current.length === requested.size) {
+        this.scope.selectionError = null;
+      }
     } finally {
       this.scope.selectionUpdating = false;
       this.scope.$evalAsync();
@@ -505,6 +534,8 @@ export class TorrentDetailsFilesTabController {
       this.fileSearch = "";
       this.fileFilter = "all";
       this.renameTarget = undefined;
+      this.retryPriority = undefined;
+      this.scope.selectionError = null;
       this.page = 1;
     }
 
@@ -523,6 +554,7 @@ export class TorrentDetailsFilesTabController {
       }
       this.scope.files = data || { columns: [], items: [] };
       this.scope.loaded = true;
+      return true;
     } catch (err) {
       if (requestId === this.requestId && this.scope.torrent?.id === torrent.id && !this.scope.loaded) {
         this.scope.error = err && err.message ? err.message : "Failed to load torrent files";

@@ -10,7 +10,7 @@ function load(filename, modules) {
   const compiled = ts.transpileModule(fs.readFileSync(filename, 'utf8'), {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, esModuleInterop: true },
   }).outputText
-  vm.runInNewContext(compiled, { exports, Buffer, Error, require: name => modules[name] || require(name) })
+  vm.runInNewContext(compiled, { exports, Buffer, Error, setTimeout, __dirname: require('node:path').resolve('app'), require: name => modules[name] || require(name) })
   return exports
 }
 
@@ -22,6 +22,8 @@ function runtime(result = 'torrent-hash', error, response) {
   }
   const { DelugeRuntime } = load('src/main/lib/bittorrent/clients/deluge/index.ts', {
     '@main/lib/bittorrent/helpers': helpers,
+    './torrent-metadata': require('../../src/main/lib/bittorrent/clients/deluge/torrent-metadata.ts'),
+    '@shared/transfer-link': require('../../src/shared/transfer-link.ts'),
     '@cypress/request': (options, callback) => {
       calls.push(options)
       callback(null, { statusCode: 200 }, response ? response(options.body) : { result, error })
@@ -85,12 +87,14 @@ test('Deluge reads first/last-piece status separately from the write option name
   assert.equal((await runtime({ prioritize_first_last_pieces: true }).api.getTorrentDetails('hash')).info.prioritizeFirstLast, true)
 })
 
-test('Deluge URL uploads use the supported sparse allocation option', async () => {
+test('Deluge URL fallback preserves the daemon defaults for pause and allocation', async () => {
   const { api, calls } = runtime(null, null, ({ method }) => ({ result:
     method === 'web.download_torrent_from_url' ? '/tmp/upload.torrent' : [[true, 'hash']] }))
   await api.addTorrentUrl('https://example.test/file.torrent')
   const options = calls.find(call => call.body.method === 'web.add_torrents').body.params[0][0].options
-  assert.equal(options.pre_allocate_storage, false)
+  assert.equal(options.pre_allocate_storage, undefined)
+  assert.equal(options.add_paused, undefined)
+  assert.equal(options.max_download_speed, undefined)
   assert.equal('compact_allocation' in options, false)
 })
 
@@ -188,4 +192,172 @@ test('failed add keeps the queued file and shows its error for retry', async () 
   assert.equal(scope.torrents[0], file)
   assert.equal(controller.uploadError, 'Deluge rejected the torrent')
   assert.equal(controller.isLoading, false)
+})
+
+test('Deluge normalizes base32 hybrid magnets and preserves tracker parameters', async () => {
+  const hash = '953bad769164e8482c7785a21d12166f94b9e14d'
+  const v2 = '1220' + 'f'.repeat(64)
+  const tracker = 'https://tracker.test/announce?token=a%2Bb+c&user=1'
+  const { api, calls } = runtime(hash)
+  api.addMethods = new Set(['core.add_torrent_magnet'])
+  await api.addTorrentUrl('MAGNET:?XT=URN%3ABTIH%3ASU5225URMTUEQLDXQWRB2EQWN6KLTYKN&xt=urn:btmh:' + v2 + '&tr=' + encodeURIComponent(tracker))
+  assert.equal(calls.length, 1)
+  const [uri, options] = calls[0].body.params
+  assert.ok(uri.startsWith('magnet:?xt=urn:btih:' + hash))
+  assert.deepEqual(new URL(uri).searchParams.getAll('xt'), ['urn:btih:' + hash, 'urn:btmh:' + v2])
+  assert.equal(new URL(uri).searchParams.get('tr'), tracker)
+  assert.deepEqual(Object.keys(options), [], 'Let Deluge apply current add defaults')
+  await assert.rejects(api.addTorrentUrl('magnet:?xt=urn:btmh:' + v2), /torrent file/)
+  await assert.rejects(api.addTorrentUrl('magnet:?xt=urn:btih:' + hash + '&xt=urn:btih:' + 'e'.repeat(40)), /multiple torrents/)
+  assert.equal(calls.length, 1)
+})
+
+test('Deluge previews native collision paths and excludes legacy padding without changing indexes', async () => {
+  const bencode = require('bencode')
+  const bytes = bencode.encode({ info: { name: 'release', 'piece length': 16384, pieces: Buffer.alloc(20), files: [
+    { path: ['Readme.txt'], length: 10 }, { path: ['_____padding_file_0'], length: 1024 },
+    { path: ['README.txt'], length: 7 }, { path: ['folder'], length: 3 },
+    { path: ['folder', 'file'], length: 1 },
+  ] } })
+  const { api, calls } = runtime()
+  const metadata = await api.inspectTorrentFile(bytes)
+  assert.equal(metadata.length, 21)
+  assert.equal(metadata.files[1].padding, true)
+  assert.equal(metadata.files[2].path, 'release/README.1.txt')
+  assert.equal(metadata.files[3].path, 'release/folder.1')
+  assert.equal(metadata.infoHash, require('parse-torrent')(bytes).infoHash)
+  assert.equal(calls.length, 0)
+  const broken = Buffer.from(bytes.toString('latin1').replace('6:pieces20:', '6:pieces19:'), 'latin1')
+  assert.match((await api.inspectTorrentFile(broken)).problem, /invalid|truncated/)
+})
+
+test('v2 preview uses daemon-specific padding indexes and caches the version per session', async () => {
+  const leaf = length => ({ '': length ? { length, 'pieces root': Buffer.alloc(32) } : { length: 0 } })
+  const bytes = require('bencode').encode({ info: {
+    'file tree': { 'a.txt': leaf(1), 'b.txt': leaf(0), 'c.txt': leaf(1) },
+    'meta version': 2, name: 'root', 'piece length': 16384,
+  } })
+  for (const [version, names] of [
+    ['2.0.3.0', ['a.txt', 'b.txt', '', 'c.txt']],
+    ['2.0.4.0', ['a.txt', '', 'b.txt', 'c.txt', '']],
+  ]) {
+    const { api, calls } = runtime(version)
+    const first = await api.inspectTorrentFile(bytes)
+    assert.deepEqual(first.files.map(file => file.name), names)
+    assert.equal(first.length, 2)
+    assert.equal(first.infoHash.length, 64)
+    await api.inspectTorrentFile(bytes)
+    assert.deepEqual(calls.map(call => call.body.method), ['core.get_libtorrent_version'])
+  }
+  assert.match((await runtime('1.2.0.0').api.inspectTorrentFile(bytes)).problem, /needs libtorrent 2/)
+})
+
+test('Deluge checks normalized daemon storage paths without submitting another move', async () => {
+  let current = '/before'
+  const { api, calls } = runtime(null, null, ({ method }) => ({ result:
+    method === 'core.move_storage' ? null : { download_location: current, state: 'Paused' } }))
+  await api.setLocation(['hash'], '/media//movies/./')
+  await assert.rejects(api.checkLocation(['hash'], '/media//movies/./'), /not confirmed/)
+  current = '/media/movies'
+  await api.checkLocation(['hash'], '/media//movies/./')
+  current = 'd:\\Videos\\Film'
+  await api.checkLocation(['hash'], 'D:/Videos/./Film/')
+  await assert.rejects(api.checkLocation(['hash'], 'D:/Videos/../Videos/Film/'), /not confirmed/)
+  assert.equal(calls.filter(call => call.body.method === 'core.move_storage').length, 1)
+})
+
+test('Deluge confirms changed file priorities while keeping other clients’ edits', async () => {
+  let reads = 0
+  const { api, calls } = runtime(null, null, ({ method }) => ({ result: method === 'core.set_torrent_options'
+    ? null : { files: [{}, {}, {}], file_priorities: ++reads === 1 ? [4, 7, 4] : [0, 7, 4] } }))
+  await assert.rejects(api.setTorrentFilePriority('hash', [0, 2], 'skip'), /1 of 2 files/)
+  assert.deepEqual(Array.from(calls[1].body.params[1].file_priorities), [0, 7, 0])
+})
+
+test('Deluge verifies transfer options using their status keys and rejects refused state changes', async () => {
+  const { api, calls } = runtime(null, null, ({ method }) => ({ result:
+    method === 'core.get_torrent_status' ? { prioritize_first_last: false } : null }))
+  await assert.rejects(api.setTransferOption(['hash'], 'first-last-priority', true), /did not confirm/)
+  assert.deepEqual(Array.from(calls[1].body.params[1]), ['prioritize_first_last'])
+  await assert.rejects(runtime(false).api.pause(['hash']), /declined/)
+  await assert.rejects(runtime(false).api.resume(['hash']), /declined/)
+})
+
+test('retrying a partial speed-limit edit keeps confirmed fields and stops after a profile switch', async () => {
+  const { TorrentSpeedModalController } = load('src/renderer/app/directives/torrent-speed-modal/torrent-speed-modal.controller.ts', {})
+  let fail = true
+  const writes = []
+  const scope = { $on() {}, $evalAsync() {} }
+  const root = { $server: { id: 'one' }, $btclient: { features: { speedLimits: true }, setSpeedLimits: async ([torrent], values) => {
+    writes.push([torrent.id, Object.keys(values)[0]])
+    if (fail && torrent.id === 'two' && 'uploadSpeedLimit' in values) throw Error('refused')
+  } } }
+  const dialog = new TorrentSpeedModalController(scope, root)
+  dialog.open([{ id: 'one' }, { id: 'two' }])
+  scope.downloadSpeedLimit = 30
+  scope.uploadSpeedLimit = 40
+  await dialog.apply()
+  assert.equal(scope.error, 'refused')
+  assert.equal(writes.length, 4)
+  root.$server = { id: 'different' }
+  await dialog.apply()
+  assert.match(scope.error, /active server changed/)
+  assert.equal(writes.length, 4)
+  root.$server = { id: 'one' }
+  fail = false
+  await dialog.apply()
+  assert.deepEqual(writes.slice(4), [['two', 'uploadSpeedLimit']])
+})
+
+test('a label error after a confirmed Deluge add reports partial success for files and links', async () => {
+  const { api, calls } = runtime(null, null, ({ method }) => method === 'label.set_torrent'
+    ? { error: { message: 'Label refused' } } : { result: 'accepted-hash' })
+  api.supportsLabels = true
+  api.addMethods = new Set(['core.add_torrent_magnet'])
+  const options = { category: 'movies' }
+  const results = [
+    await api.uploadTorrent(Buffer.from('data'), 'file.torrent', options),
+    await api.addTorrentUrl('magnet:?xt=urn:btih:' + 'a'.repeat(40), options),
+  ]
+  for (const notice of results) {
+    assert.equal(notice.type, 'warning')
+    assert.match(notice.message, /movies.*Label refused.*Set Label/)
+  }
+  assert.deepEqual(calls.map(call => call.body.method), [
+    'core.add_torrent_file', 'label.set_torrent', 'core.add_torrent_magnet', 'label.set_torrent',
+  ])
+})
+
+test('endpoint wipe invalidates a pending speed-limit batch even with the same server ID', async () => {
+  const { TorrentSpeedModalController } = load('src/renderer/app/directives/torrent-speed-modal/torrent-speed-modal.controller.ts', {})
+  const callbacks = new Map()
+  let release
+  const writes = []
+  const root = { $server: { id: 'same' }, $btclient: { features: { speedLimits: true }, setSpeedLimits: async ([torrent]) => {
+    writes.push(torrent.id)
+    await new Promise(resolve => { release = resolve })
+  } } }
+  const scope = { $on: (event, fn) => callbacks.set(event, fn), $evalAsync() {} }
+  const dialog = new TorrentSpeedModalController(scope, root)
+  dialog.open([{ id: 'one' }, { id: 'two' }])
+  scope.downloadSpeedLimit = 30
+  const firstSave = dialog.apply()
+  callbacks.get('wipe:torrents')()
+  release()
+  await firstSave
+  await dialog.apply()
+  assert.deepEqual(writes, ['one'])
+  assert.equal(scope.torrents.length, 0)
+})
+
+test('speed-limit verification reads fresh daemon state again after an old response without replaying the write', async () => {
+  let reads = 0
+  const { api, calls } = runtime(null, null, ({ method }) => {
+    if (method === 'core.set_torrent_options') return { result: null }
+    if (method !== 'core.get_torrent_status') throw Error('Expected fresh daemon status')
+    return { result: { max_download_speed: ++reads > 1 ? 41 : -1 } }
+  })
+  await api.setSpeedLimits(['hash'], { downloadSpeedLimit: 41 })
+  assert.equal(reads, 2)
+  assert.equal(calls.filter(call => call.body.method === 'core.set_torrent_options').length, 1)
 })

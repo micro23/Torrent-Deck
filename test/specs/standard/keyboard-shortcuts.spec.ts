@@ -54,6 +54,30 @@ describe("keyboard shortcuts", function () {
   configureSpec()
   requireFeature(({ features }) => features.magnetLinks === true)
 
+  it("opens a filtered-out torrent by hash from the command palette", async function () {
+    this.timeout(60_000)
+    const transfer = await createMagnetTorrent(this.app, "palette-transfer")
+    try {
+      await sendPasteTorrentUrlShortcut(false)
+      await transfer.waitForExist({ timeout: 30_000 })
+      await $("torrent-sidebar [data-state='error']").click()
+      await eventually(() => $(".library-empty h2").getText()).equals("No matching torrents")
+      await browser.keys(["Control", "k"])
+      const search = $("#command-palette-search")
+      await search.waitForDisplayed()
+      await search.setValue(transfer.hash)
+      await $("[data-role='palette-torrent']").waitForDisplayed()
+      await browser.keys("Enter")
+      await $("[data-role='torrent-details-panel']").waitForDisplayed()
+      await $("torrent-sidebar [data-state='all'].active").waitForExist()
+      await transfer.waitForExist()
+    } finally {
+      await browser.keys("Escape")
+      await $("torrent-sidebar [data-state='all']").click()
+      if (await transfer.isExisting()) await transfer.delete()
+    }
+  })
+
   it("Paste Torrent URL uploads the clipboard link", async function () {
     this.timeout(60 * 1000)
     const torrent = await createMagnetTorrent(this.app, "shortcut-paste-url")

@@ -4,6 +4,20 @@ Reviewed October 24, 2026. Electorrent fork created October 4 at 02:12:11 UTC.
 Reference baseline: `619328af5f8549d6b7068fd228c61329f928b765` (1.0.73).
 Latest theme reference reviewed is Deluge Deck 1.0.111 at `0a993af`.
 
+## December 2, 2026 — Deluge Deck 1.0.113–1.0.117
+
+Torrent-Deck 2.19.36 incorporates the desktop-applicable changes from the eight commits between `55c07f8` and `fbe04d7`, inclusive. The first commit includes the accumulated 1.0.113–1.0.116 changes. The final commit is tagged 1.0.117 in the reference project.
+
+| WebUI area | Desktop integration |
+| --- | --- |
+| Torrent intake | Deluge file inspection handles v1, v2 and hybrid metadata, native file indexes, filename collisions and padding. The desktop queue accepts distinct files with the same name, detects repeat links and keeps rejected items available for review. |
+| Library and Details | The command palette searches beyond the active filter. Library search includes state and save path, filters retain visible selections, and the native context menu resolves its targets against the current library. Peers and trackers support filtering and paging. |
+| Transfer changes | Removal reviews list every target. Deluge file priorities, speed limits and storage moves use readback. A pending move can be checked again without issuing another move. |
+| Settings and navigation | Desktop Preferences keeps edits when opening another section, supports keyboard category navigation and prompts before discarding a changed draft. The gallery supports spatial arrow navigation. Saved columns recover from invalid settings and support reset and undo. |
+| Speed history and reconnection | The desktop records per-profile speeds across themes and can read the optional Deluge Deck daemon recorder. The chart shows interruptions and isolated samples. A restored network connection refreshes the active library and retries the current session before logging in again. |
+
+The WebUI companion shares a login and overlapping reads across browser tabs. Torrent-Deck uses Electron sessions and separate saved server profiles. WebUI plugin installation, hosted CSS compression, service-worker and companion deployment, native Deluge plugin categories, and daemon-side recorder storage are maintained in Deluge Deck. Torrent-Deck uses its own desktop packages and bundled theme assets.
+
 ## November 30, 2026 — all 38 themes
 
 Torrent-Deck 2.19.33 imports the Deluge Deck 1.0.111 theme styles and every published gallery preview. The eight regular themes use the updated materials, including Darkhand’s blue instrumentation and Terminal’s charcoal CRT frame. The six holiday themes use the refreshed telemetry, selection, and dialog colors. The 24 sports themes use full-width venue artwork, team-specific masthead typography, scorecards, and Details title bars.

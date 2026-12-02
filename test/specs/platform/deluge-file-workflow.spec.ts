@@ -19,6 +19,7 @@ describe("native Deluge file workflow", function () {
   const trackerUrl = "https://tracker.example/announce"
   let snapshotCount = 0
   let beforeStatusResponse: ((hash: string, fields: string[]) => Promise<void>) | undefined
+  let moveWrites = 0
   let trackerWrites = 0
   let failNextTrackerWrite = false
   // A local Deluge protocol fixture keeps native Windows/macOS checks independent
@@ -30,9 +31,10 @@ describe("native Deluge file workflow", function () {
       const rpc = JSON.parse(Buffer.concat(chunks).toString())
       let result: unknown
       switch (rpc.method) {
+        case "delugedeck.get_speed_history": throw new Error("Unknown method")
         case "auth.login": result = true; break
         case "web.get_hosts": result = [["local", "127.0.0.1", 58846, "Connected"]]; break
-        case "web.connect": result = ["core.add_torrent_magnet", "core.add_torrent_file"]; break
+        case "web.connect": result = ["core.add_torrent_magnet", "core.add_torrent_file", "core.move_storage"]; break
         case "web.get_host_status": result = ["local", "Connected", "2.2.0"]; break
         case "core.get_enabled_plugins": result = ["Label"]; break
         case "label.get_labels": result = []; break
@@ -60,6 +62,8 @@ describe("native Deluge file workflow", function () {
           result = parsed.infoHash
           break
         }
+        case "core.move_storage": moveWrites++; result = null; break
+        case "core.get_torrent_status": result = torrents[rpc.params[0]]; break
         case "core.remove_torrent": delete torrents[rpc.params[0]]; result = true; break
         case "web.get_torrent_status":
           await beforeStatusResponse?.(rpc.params[0], rpc.params[1])
@@ -115,8 +119,11 @@ describe("native Deluge file workflow", function () {
     it(`${input} adds a torrent without reloading and supports removal`, async function () {
       const name = `Native ${input} ü`
       const filename = path.join(directory, `${name}.TORRENT`)
+      // The native file picker also exercises off-thread inspection of larger metadata.
+      const comment = input === "file picker" ? Buffer.alloc(300 * 1024, 65) : Buffer.alloc(0)
       const bytes = Buffer.concat([
-        Buffer.from(`d4:infod6:lengthi1e4:name${Buffer.byteLength(name)}:${name}12:piece lengthi16384e6:pieces20:`),
+        Buffer.from(`d7:comment${comment.length}:`), comment,
+        Buffer.from(`4:infod6:lengthi1e4:name${Buffer.byteLength(name)}:${name}12:piece lengthi16384e6:pieces20:`),
         Buffer.alloc(20, 0x5a), Buffer.from("ee"),
       ])
       fs.writeFileSync(filename, bytes)
@@ -208,6 +215,27 @@ describe("native Deluge file workflow", function () {
       }
     })
   }
+
+  it("rechecks an unconfirmed storage move without sending it again", async function () {
+    const torrent = new Torrent({ hash: "9".repeat(40), app: this.app })
+    torrents[torrent.hash] = { name: "Move status check", state: "Paused", save_path: "/before", download_location: "/before" }
+    const startingWrites = moveWrites
+    try {
+      await torrent.waitForExist()
+      const modal = await torrent.openSetLocationModal()
+      await modal.$("#set-location-path").setValue("/media//library/./")
+      const submit = modal.$("[data-role='set-location-apply']")
+      await submit.click()
+      await eventually(() => modal.$("[role='alert']").getText()).contains("has not confirmed")
+      assert.equal(moveWrites, startingWrites + 1)
+      torrents[torrent.hash].download_location = "/media/library"
+      await submit.click()
+      await waitForModalClose(modal)
+      assert.equal(moveWrites, startingWrites + 1)
+    } finally {
+      delete torrents[torrent.hash]
+    }
+  })
 
   it("loads the new torrent while an earlier tracker request is pending", async function () {
     this.timeout(45_000)

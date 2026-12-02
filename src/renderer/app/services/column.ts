@@ -23,8 +23,8 @@ export class Column implements ColumnProps {
     }
 
     static ALPHABETICAL = function(a: string, b: string) {
-        const aLower = a.toLowerCase();
-        const bLower = b.toLowerCase();
+        const aLower = (a || "").toLowerCase();
+        const bLower = (b || "").toLowerCase();
         return aLower.localeCompare(bLower);
     }
 

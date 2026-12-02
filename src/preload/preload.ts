@@ -55,6 +55,7 @@ const electorrentBridge: ElectorrentBridge = {
     bittorrent: {
         connect: (server) => invoke(IPC_CHANNELS.bittorrent.connect, { server }),
         disconnect: () => invoke(IPC_CHANNELS.bittorrent.disconnect),
+        getSpeedHistory: (minutes) => invoke(IPC_CHANNELS.bittorrent.getSpeedHistory, { minutes }),
         getSnapshot: (request) => invoke(IPC_CHANNELS.bittorrent.getSnapshot, request || {}),
         addTorrentUrl: (request) => invoke(IPC_CHANNELS.bittorrent.addTorrentUrl, request),
         uploadTorrent: (request) => invoke(IPC_CHANNELS.bittorrent.uploadTorrent, request),

@@ -18,6 +18,10 @@ export class TorrentSpeedModalController {
   scope: TorrentSpeedModalScope;
   rootScope: ElectorrentRootScope;
   modalref: ModalController;
+  private baseline: Record<string, number | null> = {};
+  private serverId?: string;
+  private generation = 0;
+  private pending = new Map<string, { value: number; ids: Set<string> }>();
 
   constructor(
     scope: TorrentSpeedModalScope,
@@ -27,6 +31,11 @@ export class TorrentSpeedModalController {
     this.rootScope = rootScope;
     this.reset();
     this.scope.modalRef = this;
+    this.scope.$on("wipe:torrents", () => {
+      if (!this.scope.torrents.length) return;
+      this.onHidden();
+      this.modalref?.hideModal();
+    });
   }
 
   private reset() {
@@ -56,9 +65,13 @@ export class TorrentSpeedModalController {
   }
 
   open(torrents: any[]) {
+    this.generation++;
+    this.serverId = this.rootScope.$server?.id;
+    this.pending.clear();
     this.scope.torrents = torrents.slice();
     this.scope.downloadSpeedLimit = this.getSharedSpeedLimit(torrents, "downloadLimit");
     this.scope.uploadSpeedLimit = this.getSharedSpeedLimit(torrents, "uploadLimit");
+    this.baseline = { downloadSpeedLimit: this.scope.downloadSpeedLimit, uploadSpeedLimit: this.scope.uploadSpeedLimit };
     this.scope.error = null;
     this.scope.loading = false;
 
@@ -68,6 +81,8 @@ export class TorrentSpeedModalController {
   }
 
   onHidden() {
+    this.generation++;
+    this.pending.clear();
     this.reset();
   }
 
@@ -78,36 +93,43 @@ export class TorrentSpeedModalController {
   }
 
   async apply() {
-    if (!this.scope.torrents.length) {
-      return;
-    }
-
-    const options: Record<string, number> = {};
-    if (this.scope.downloadSpeedLimit !== null && this.scope.downloadSpeedLimit !== undefined) {
-      options.downloadSpeedLimit = Number(this.scope.downloadSpeedLimit) || 0;
-    }
-    if (this.scope.uploadSpeedLimit !== null && this.scope.uploadSpeedLimit !== undefined) {
-      options.uploadSpeedLimit = Number(this.scope.uploadSpeedLimit) || 0;
-    }
-    if (Object.keys(options).length === 0) {
-      this.close();
-      return;
-    }
-
+    if (this.scope.loading || !this.scope.torrents.length) return;
+    const generation = this.generation;
+    const client = this.rootScope.$btclient;
     try {
       this.scope.loading = true;
       this.scope.error = null;
-      const client = this.rootScope.$btclient;
-      if (!client?.features.speedLimits || typeof client.setSpeedLimits !== "function") {
-        throw new Error("Speed limits are not available for the current client");
+      if (this.serverId !== this.rootScope.$server?.id) throw new Error("The active server changed. Reopen the limits for this server.");
+      if (!client?.features.speedLimits) throw new Error("Speed limits are not available for the current client");
+      for (const field of ["downloadSpeedLimit", "uploadSpeedLimit"] as const) {
+        const value = this.scope[field];
+        if (value == null || this.baseline[field] === value && !this.pending.has(field)) continue;
+        let pending = this.pending.get(field);
+        if (!pending || pending.value !== value) {
+          pending = { value, ids: new Set(this.scope.torrents.map(torrent => torrent.id)) };
+          this.pending.set(field, pending);
+        }
+        const remaining = this.scope.torrents.filter(torrent => pending.ids.has(torrent.id));
+        // A confirmed field or transfer is never replayed when a later write fails.
+        for (const torrent of remaining) {
+          if (generation !== this.generation || this.serverId !== this.rootScope.$server?.id) return;
+          await client.setSpeedLimits([torrent], { [field]: value });
+          if (generation !== this.generation) return;
+          pending.ids.delete(torrent.id);
+        }
+        this.baseline[field] = value;
+        this.pending.delete(field);
       }
-      await client.setSpeedLimits(this.scope.torrents, options);
+      if (generation !== this.generation) return;
       await this.scope.onSaved?.();
-      this.close();
+      if (generation === this.generation) this.close();
     } catch (err: any) {
-      this.scope.error = err?.message || "Failed to set speed limits";
+      if (generation === this.generation) this.scope.error = err?.message || "Failed to set speed limits";
     } finally {
-      this.scope.loading = false;
+      if (generation === this.generation) {
+        this.scope.loading = false;
+        this.scope.$evalAsync();
+      }
     }
   }
 }

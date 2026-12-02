@@ -40,7 +40,7 @@ async function flush() {
   await new Promise(resolve => setImmediate(resolve))
 }
 
-function settingsPage(save = async () => {}) {
+function settingsPage(save = async () => {}, options = {}) {
   let resolve, reject, writes = 0
   const ready = new Promise((yes, no) => { resolve = yes; reject = no })
   const server = { id: 'server', isConnected: true, equals: () => true }
@@ -51,8 +51,11 @@ function settingsPage(save = async () => {}) {
   } }
   const exports = loadModule('src/renderer/app/directives/settings-page/settings-page.controller.ts', {
     window: { electorrent: bridge }, angular: { copy: value => ({ ...value }) }, console: { error() {} },
+    localStorage: { getItem: () => null },
+    require: name => name === '@shared/server-address' ? require('../../src/shared/server-address.ts')
+      : require('../../src/renderer/app/directives/torrents-page/speed-history.ts'),
   })
-  new exports.SettingsPageController({ $server: server, $broadcast() {} }, scope, {}, {}, [], {
+  new exports.SettingsPageController({ $server: options.active || server, $broadcast: name => options.events?.push(name) }, scope, {}, {}, [], {
     whenReady: () => ready, getAllSettingsCopy: () => ({ servers: [server] }),
     saveAllSettings: async () => { writes++; await save() },
   }, { ok() {}, alert() {} })
@@ -144,4 +147,17 @@ test('native window colors and theme picker assets match the installed palettes'
     assert.equal(themes.resolveTheme(basename), expected, basename)
     assert.equal(path.parse(css).name, expected, basename)
   }
+})
+
+test('Preferences wipes drafts before changing the endpoint of the connected Deluge profile', async () => {
+  const events = []
+  const active = { id: 'server', ip: 'alpha.test', client: 'deluge', path: '/one', user: 'first' }
+  const page = settingsPage(async () => {}, { active, events })
+  page.resolve()
+  await flush()
+  Object.assign(page.scope.server, { ...active, path: '/two', connect: async () => events.push('connect') })
+  page.scope.save()
+  while (page.scope.saving) await flush()
+  assert.deepEqual(events.slice(0, 3), ['stop:torrents', 'wipe:torrents', 'connect'])
+  assert.equal(page.writes(), 1)
 })

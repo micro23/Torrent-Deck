@@ -2,6 +2,24 @@ export class SettingsLayoutController {
     server: any;
     sortOptions: any;
 
+    draft: { previousColumns?: any[] };
+
+    resetColumns() {
+        if (!this.server?.defaultColumns) return;
+        this.draft.previousColumns = angular.copy(this.server.columns);
+        this.server.columns = this.server.defaultColumns();
+    }
+
+    canUndo() {
+        return !!this.draft?.previousColumns;
+    }
+
+    undoReset() {
+        if (!this.canUndo()) return;
+        this.server.columns = this.draft.previousColumns;
+        delete this.draft.previousColumns;
+    }
+
     moveColumn(event: KeyboardEvent, index: number) {
         if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return;
         event.preventDefault();

@@ -17,6 +17,8 @@ export class TorrentSetRatioModalController {
   scope: TorrentSetRatioModalScope;
   rootScope: ElectorrentRootScope;
   modalref: ModalController;
+  private serverId?: string;
+  private generation = 0;
 
   constructor(
     scope: TorrentSetRatioModalScope,
@@ -26,6 +28,11 @@ export class TorrentSetRatioModalController {
     this.rootScope = rootScope;
     this.reset();
     this.scope.modalRef = this;
+    this.scope.$on("wipe:torrents", () => {
+      if (!this.scope.torrents.length) return;
+      this.onHidden();
+      this.modalref?.hideModal();
+    });
   }
 
   private reset() {
@@ -53,6 +60,8 @@ export class TorrentSetRatioModalController {
   }
 
   open(torrents: any[]) {
+    this.generation++;
+    this.serverId = this.rootScope.$server?.id;
     this.scope.torrents = torrents.slice();
     this.scope.ratioLimit = this.getSharedRatioLimit(torrents);
     this.scope.error = null;
@@ -64,6 +73,7 @@ export class TorrentSetRatioModalController {
   }
 
   onHidden() {
+    this.generation++;
     this.reset();
   }
 
@@ -74,7 +84,8 @@ export class TorrentSetRatioModalController {
   }
 
   async apply() {
-    if (!this.scope.torrents.length) {
+    const generation = this.generation;
+    if (this.scope.loading || !this.scope.torrents.length) {
       return;
     }
 
@@ -92,17 +103,22 @@ export class TorrentSetRatioModalController {
     try {
       this.scope.loading = true;
       this.scope.error = null;
+      if (this.serverId !== this.rootScope.$server?.id) throw new Error("The active server changed. Reopen the ratio limit for this server.");
       const client = this.rootScope.$btclient;
       if (!client?.features.ratioLimits || typeof client.setRatioLimit !== "function") {
         throw new Error("Ratio limits are not available for the current client");
       }
       await client.setRatioLimit(this.scope.torrents, { ratioLimit });
+      if (generation !== this.generation) return;
       await this.scope.onSaved?.();
-      this.close();
+      if (generation === this.generation) this.close();
     } catch (err: any) {
-      this.scope.error = err?.message || "Failed to set ratio limit";
+      if (generation === this.generation) this.scope.error = err?.message || "Failed to set ratio limit";
     } finally {
-      this.scope.loading = false;
+      if (generation === this.generation) {
+        this.scope.loading = false;
+        this.scope.$evalAsync();
+      }
     }
   }
 }

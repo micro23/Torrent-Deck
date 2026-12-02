@@ -89,10 +89,13 @@ export class LibraryWindowDirective implements IDirective {
             const nextZoom = bounds.width / viewport.offsetWidth;
             const nextWidth = table.clientWidth;
             const top = viewport.scrollTop;
+            const previousOrigin = origin;
             origin = (body.getBoundingClientRect().top - bounds.top) / nextZoom + top - viewport.clientTop;
             const virtual = items.length > VIRTUAL_THRESHOLD;
             if (virtual) {
-                const anchor = Math.min(items.length, rowAt(offsets, Math.max(0, top - origin)));
+                // Theme changes can move the table and change row heights in the same frame.
+                const anchorOrigin = layoutChanged && width ? previousOrigin : origin;
+                const anchor = Math.min(items.length, rowAt(offsets, Math.max(0, top - anchorOrigin)));
                 const anchorOffset = offsets[anchor];
                 const resized = layoutChanged || nextWidth !== width || Math.abs(nextZoom - zoom) > .001;
                 layoutChanged = false;
@@ -120,8 +123,8 @@ export class LibraryWindowDirective implements IDirective {
                 }
                 if (changed) {
                     buildOffsets();
-                    if (top > origin && reveal === undefined) {
-                        viewport.scrollTop = top + offsets[anchor] - anchorOffset;
+                    if (top > anchorOrigin && reveal === undefined) {
+                        viewport.scrollTop = top + origin - anchorOrigin + offsets[anchor] - anchorOffset;
                     }
                 }
             }

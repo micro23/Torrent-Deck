@@ -8,6 +8,16 @@
       <p>{{ ctl.scope.error }}</p>
     </div>
   </div>
+  <div class="torrent-file-tools" ng-if="ctl.scope.sortedTrackers.length || ctl.results.query">
+    <input type="search" aria-label="Search trackers" placeholder="Find trackers…" ng-model="ctl.results.query"
+      ng-change="ctl.results.refresh(1)" ng-model-options="{ debounce: 75 }">
+    <span role="status" ng-if="ctl.results.query">{{ ctl.results.count }} of {{ ctl.scope.sortedTrackers.length }} trackers</span>
+    <nav class="torrent-file-pages" aria-label="Tracker pages" ng-if="ctl.results.pages > 1">
+      <button type="button" aria-label="Previous tracker page" ng-disabled="ctl.results.page === 1" ng-click="ctl.results.refresh(ctl.results.page - 1)">‹</button>
+      <span role="status">{{ ctl.results.page }} / {{ ctl.results.pages }}</span>
+      <button type="button" aria-label="Next tracker page" ng-disabled="ctl.results.page === ctl.results.pages" ng-click="ctl.results.refresh(ctl.results.page + 1)">›</button>
+    </nav>
+  </div>
   <div class="torrent-details-trackers-content torrent-details-table-content" tabindex="0" role="region" aria-label="Torrent trackers, all fields fit this panel" ng-if="!ctl.scope.error && (!ctl.scope.loading || ctl.scope.loaded)">
   <table
     id="torrentDetailsTrackersTable"
@@ -30,7 +40,8 @@
       </tr>
     </thead>
     <tbody>
-      <tr ng-repeat="tracker in ctl.scope.sortedTrackers track by $index" data-tracker-url="{{ tracker.url }}">
+      <tr ng-if="ctl.scope.sortedTrackers.length && !ctl.results.count"><td class="torrent-details-empty-state" colspan="11">No matching trackers.</td></tr>
+      <tr ng-repeat="tracker in ctl.results.rows track by $index" data-tracker-url="{{ tracker.url }}">
         <td class="torrent-details-tracker-url" title="{{ tracker.url }}">{{ tracker.url }}</td>
         <td>{{ tracker.status }}</td>
         <td>{{ tracker.tier }}</td>

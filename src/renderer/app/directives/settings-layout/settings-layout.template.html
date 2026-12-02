@@ -1,5 +1,10 @@
 <h1>Layout</h1>
 
+<div class="ui small buttons" ng-if="ctl.server.defaultColumns">
+    <button type="button" class="ui button" ng-disabled="ctl.canUndo()" ng-click="ctl.resetColumns()">Reset columns</button>
+    <button type="button" class="ui button" ng-if="ctl.canUndo()" ng-click="ctl.undoReset()">Undo reset</button>
+</div>
+
 <table class="ui very basic table">
     <thead>
         <tr>
@@ -20,7 +25,7 @@
             </td>
             <td style="min-width: 12em">
                 <div class="ui checkbox">
-                    <input type="checkbox" ng-model="col.enabled"><label></label>
+                    <input type="checkbox" ng-model="col.enabled" ng-attr-aria-label="Show {{col.name}} column"><label></label>
                 </div>
             </td>
             <td style="width: 100%">{{col.name}}</td>

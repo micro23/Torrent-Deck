@@ -79,6 +79,7 @@ export class ContextMenuIpcDirective implements IDirective {
         }
 
         const hide = () => {
+            actions.clear()
             void window.electorrent.contextMenu.hide()
         }
 
@@ -86,7 +87,7 @@ export class ContextMenuIpcDirective implements IDirective {
             show: (event: MouseEvent, items: any[]) => {
                 scope.selectedItems = items
                 actions = new Map()
-                nextActionId = 0
+                const currentActions = actions
                 const menu = scope.menu.map(serializeItem).filter((item): item is ContextMenuItemModel => !!item)
                 const debugItem = scope.debug && this.$rootScope.$btclient
                     ? serializeItem({ label: 'Debug', icon: 'help', role: 'debug', click: scope.debug }) || undefined
@@ -95,6 +96,7 @@ export class ContextMenuIpcDirective implements IDirective {
                 const theme: ColorTheme = themeLink?.dataset.deckBaseTheme === 'dark' ? 'dark' : 'light'
 
                 void window.electorrent.app.getMeta().then((meta) => {
+                    if (actions !== currentActions || !actions.size) return
                     void window.electorrent.contextMenu.show({
                         x: event.clientX,
                         y: event.clientY,

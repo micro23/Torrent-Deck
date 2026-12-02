@@ -16,6 +16,9 @@ export class TorrentDetailsInfoTabController {
 
   private requestId = 0;
   private torrentId?: string;
+  private serverId?: string;
+  saving = false;
+  optionError = "";
 
   constructor(
     public scope: TorrentDetailsInfoTabScope,
@@ -29,10 +32,33 @@ export class TorrentDetailsInfoTabController {
     this.scope.$watchGroup(
       [() => this.scope.torrent, () => this.scope.refresh],
       () => {
-        if (!this.scope.loading) void this.load();
+        if (this.torrentId !== this.scope.torrent?.id || !this.scope.loading && !this.saving) void this.load();
       },
     );
     this.scope.$on("$destroy", () => { this.requestId += 1; });
+  }
+
+  editable(field: TorrentDetailsInfoField) {
+    return this.rootScope.$btclient?.setTransferOption && typeof field.value === "boolean" &&
+      ["auto-managed", "sequential", "first-last-priority"].includes(field.id);
+  }
+
+  async changeOption(field: TorrentDetailsInfoField) {
+    const client = this.rootScope.$btclient;
+    const torrent = this.scope.torrent;
+    if (!this.editable(field) || this.saving || torrent?.id !== this.torrentId || this.serverId !== this.rootScope.$server?.id) return;
+    const request = ++this.requestId;
+    this.saving = true;
+    this.scope.loading = false;
+    this.optionError = "";
+    try {
+      await client.setTransferOption(torrent, field.id, !field.value);
+    } catch (err) {
+      if (request === this.requestId) this.optionError = err?.message || "Could not save this transfer option.";
+    } finally {
+      this.saving = false;
+      if (request === this.requestId) await this.load();
+    }
   }
 
   formatFieldValue(field: TorrentDetailsInfoField) {
@@ -44,11 +70,12 @@ export class TorrentDetailsInfoTabController {
       case "speedLimit":
         return this.applyFilter("speedLimit", field.value);
       case "ratio": {
+        if (field.value === Infinity) return "∞";
         const value = Number(field.value);
         return Number.isFinite(value) ? value.toFixed(2) : "";
       }
       case "eta":
-        return this.applyFilter("eta", field.value);
+        return this.applyFilter("eta", field.value, this.scope.torrent?.reportsLongEta);
       case "epoch":
         return this.applyFilter("epoch", field.value);
       case "boolean":
@@ -90,7 +117,9 @@ export class TorrentDetailsInfoTabController {
       return;
     }
 
-    if (this.torrentId !== torrent.id) {
+    if (this.torrentId !== torrent.id || this.serverId !== this.rootScope.$server?.id) {
+      this.optionError = "";
+      this.serverId = this.rootScope.$server?.id;
       this.torrentId = torrent.id;
       this.scope.sections = [];
       this.scope.loaded = false;

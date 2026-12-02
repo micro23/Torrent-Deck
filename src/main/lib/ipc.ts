@@ -236,7 +236,11 @@ export function registerHandlers({ isDebug, forceTitleBarMenu, getWindow, consum
         return torrents.browse(askUploadOptions)
     })
 
-    handle(IPC_CHANNELS.torrents.parse, async function(_event: IpcMainInvokeEvent, request) {
+    handle(IPC_CHANNELS.torrents.parse, async function(event: IpcMainInvokeEvent, request) {
+        if ("data" in request) {
+            const metadata = await bittorrentManager.inspectTorrentFile(event.sender, request.data)
+            if (metadata) return metadata
+        }
         return torrents.parse(request)
     })
 
@@ -266,6 +270,11 @@ export function registerHandlers({ isDebug, forceTitleBarMenu, getWindow, consum
 
     handle(IPC_CHANNELS.bittorrent.disconnect, async function(event: IpcMainInvokeEvent) {
         await bittorrentManager.disconnect(event.sender)
+    })
+
+    handle(IPC_CHANNELS.bittorrent.getSpeedHistory, async (event: IpcMainInvokeEvent, { minutes }) => {
+        if (!Number.isInteger(minutes) || minutes < 1 || minutes > 129600) throw new Error("Invalid speed history range")
+        return bittorrentManager.getSpeedHistory(event.sender, minutes)
     })
 
     handle(IPC_CHANNELS.bittorrent.getSnapshot, async function(event: IpcMainInvokeEvent, { fullUpdate } = {}) {

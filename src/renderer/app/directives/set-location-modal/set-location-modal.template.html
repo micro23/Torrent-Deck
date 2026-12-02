@@ -11,8 +11,14 @@
         <form id="set-location-form" class="ui form" ng-submit="ctl.apply()">
             <p>Choose a new location for {{ ctl.getTargetLabel() }}.</p>
             <div class="field">
-                <label for="set-location-dropdown">Location</label>
+                <label ng-attr-for="{{ ctl.rootScope.$btclient.checkLocation ? 'set-location-path' : 'set-location-dropdown' }}">Location</label>
+                <input ng-if="ctl.rootScope.$btclient.checkLocation" id="set-location-path" type="text"
+                    list="set-location-suggestions" ng-model="ctl.scope.location" ng-disabled="ctl.scope.loading" placeholder="Destination folder on the server">
+                <datalist id="set-location-suggestions" ng-if="ctl.rootScope.$btclient.checkLocation">
+                    <option ng-repeat="savedLocation in ctl.savedLocations track by savedLocation.path" value="{{ savedLocation.path }}"></option>
+                </datalist>
                 <dropdown
+                    ng-if="!ctl.rootScope.$btclient.checkLocation"
                     title="Select saved location"
                     id="set-location-dropdown"
                     class="fluid"
@@ -28,12 +34,14 @@
                         <span>{{ savedLocation.path }}</span>
                     </dropdown-item>
                 </dropdown>
-                <div class="ui small info message" data-role="set-location-empty" ng-if="!ctl.savedLocations.length">
+                <div class="ui small info message" data-role="set-location-empty" ng-if="!ctl.rootScope.$btclient.checkLocation && !ctl.savedLocations.length">
                     No saved locations are available for this server. Add saved locations in Settings &rarr; Advanced.
                 </div>
             </div>
-            <div class="ui negative message" ng-if="ctl.scope.error">
+            <div role="alert" class="ui negative message" ng-if="ctl.scope.error">
                 <p>{{ ctl.scope.error }}</p>
+                <button type="button" class="ui small button" ng-if="ctl.checkedDestination === ctl.scope.location.trim()"
+                    ng-disabled="ctl.scope.loading" ng-click="ctl.checkedDestination = undefined; ctl.apply()">Retry move</button>
             </div>
         </form>
     </div>
@@ -48,7 +56,7 @@
             data-role="set-location-apply"
             ng-class="{ disabled: ctl.scope.loading || !ctl.scope.location }"
             ng-disabled="ctl.scope.loading || !ctl.scope.location">
-            Set Location
+            {{ ctl.checkedDestination && ctl.checkedDestination === ctl.scope.location.trim() ? "Check move status" : "Set Location" }}
             <i class="folder open icon"></i>
         </button>
     </div>

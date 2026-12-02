@@ -6,6 +6,7 @@ export class TorrentRatioFilter {
     }
 
     public transform: IFilterNumber = (ratio): string => {
+        if (ratio === Infinity) return "∞";
         if (this.isNumeric(ratio) && Number(ratio) >= 0) {
             return parseFloat(String(ratio)).toFixed(2);
         }

@@ -124,7 +124,7 @@ export class TableAutoFitDirective implements IDirective {
             if (signature !== nextSignature) {
                 signature = nextSignature
                 try { preferred = JSON.parse(localStorage.getItem(signature) || '[]') } catch { preferred = undefined }
-                if (!Array.isArray(preferred) || preferred.length !== columns.length || preferred.some(width => !Number.isFinite(width) || width <= 0)) {
+                if (!Array.isArray(preferred) || preferred.length !== columns.length || preferred.some(width => !Number.isSafeInteger(Math.round(width)) || typeof width !== 'number' || width <= 0)) {
                     preferred = undefined
                 }
             }
@@ -225,6 +225,23 @@ export class TableAutoFitDirective implements IDirective {
             fit()
             save()
         }
+        scope.$on('library:reset-widths', (_event, serverId: string) => {
+            if (!isLibrary || controller.profile !== serverId) return
+            try {
+                for (const key of Object.keys(localStorage)) {
+                    if (key.startsWith(storageKey())) localStorage.removeItem(key)
+                }
+            } catch { /* Widths can still be reset in memory. */ }
+            preferred = undefined
+            schedule()
+        })
+        const onStorage = (event: StorageEvent) => {
+            if (event.storageArea !== localStorage || (event.key !== null && event.key !== signature)) return
+            // A resize in progress belongs to the pointer until it is released.
+            if (dragging) return
+            signature = ''
+            schedule()
+        }
         const onClick = (event: MouseEvent) => {
             if (event.target instanceof Element && event.target.closest('.rz-handle')) event.stopPropagation()
         }
@@ -247,6 +264,7 @@ export class TableAutoFitDirective implements IDirective {
             mutations.observe(table.tBodies[0], { childList: true, subtree: true })
         }
         const unwatch = scope.$watch(() => controller.resizer, schedule)
+        window.addEventListener('storage', onStorage)
         document.addEventListener('mousemove', onMove)
         document.addEventListener('mouseup', onUp)
         schedule()
@@ -259,6 +277,7 @@ export class TableAutoFitDirective implements IDirective {
             mutations.disconnect()
             unwatch()
             cancelAnimationFrame(frame)
+            window.removeEventListener('storage', onStorage)
             document.removeEventListener('mousemove', onMove)
             document.removeEventListener('mouseup', onUp)
             table.removeEventListener('dblclick', onAdjust)

@@ -5,6 +5,7 @@ export class DelugeTorrent extends Torrent {
 
     private static fallbackCompletionTimes = new Map<string, number>()
 
+    readonly reportsLongEta = true
     public state: string
     public autoManaged: boolean
     public distributedCopies: number
@@ -26,7 +27,7 @@ export class DelugeTorrent extends Torrent {
             percent: data.progress*10, /* Percent (integer): completion in per-mille (100% = 1000)  */
             downloaded: data.total_done, /* Downloaded (integer): number of bytes */
             uploaded: data.total_uploaded, /* Uploaded (integer): number of bytes */
-            ratio: data.ratio, /* Ratio (integer): integer i per-mille (1:1 = 1000) */
+            ratio: data.ratio === -1 ? Infinity : data.ratio, /* Ratio (integer): integer i per-mille (1:1 = 1000) */
             ratioLimit: data.stop_at_ratio ? data.stop_ratio : undefined,
             uploadSpeed: data.upload_payload_rate,  /* Upload Speed (integer): bytes per second */
             downloadSpeed: data.download_payload_rate, /* Download Speed (integer): bytes per second */

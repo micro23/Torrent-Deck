@@ -1,3 +1,5 @@
+import { connectionIdentity } from "@shared/server-address";
+import { historyStorageKey } from "@renderer/app/directives/torrents-page/speed-history";
 import type { AppMeta, ThemeInfo } from "@shared/ipc-contract";
 import type { ElectorrentRootScope } from "@renderer/app/types/root-scope";
 
@@ -15,6 +17,16 @@ export class SettingsPageController {
     ) {
         const electorrent = window.electorrent
         let serverCopy: any;
+        let originalSettings: any;
+        let originalMagnets: boolean;
+        $scope.settingsSections = [
+            { id: "general", label: "General Settings", icon: "settings" },
+            { id: "connection", label: "Connection", icon: "sitemap" },
+            { id: "layout", label: "Layout", icon: "list layout" },
+            { id: "servers", label: "Servers", icon: "server" },
+            { id: "advanced", label: "Advanced", icon: "lab" },
+            { id: "about", label: "About", icon: "at" },
+        ];
 
         $scope.settings = {};
         $scope.server = {};
@@ -73,13 +85,17 @@ export class SettingsPageController {
         });
 
         function loadAllSettings(serverId?: string) {
+            $scope.confirmDiscard = false;
             $scope.settingsReady = false;
+            $scope.layoutDraft = {};
             $scope.settings = settingsService.getAllSettingsCopy();
             loadServerReference(serverId);
 
             serverCopy = angular.copy($scope.server);
+            originalSettings = angular.copy($scope.settings);
 
             return electorrent.app.getDefaultProtocolStatus("magnet").then((magnets: boolean) => {
+                originalMagnets = magnets;
                 $scope.general = {
                     magnets: magnets,
                 };
@@ -169,15 +185,59 @@ export class SettingsPageController {
             }
         };
 
-        function saveServer() {
-            if ($scope.server.equals(serverCopy) && $scope.server.isConnected) {
+        $scope.cancel = () => {
+            const edited = $scope.settingsReady && ($scope.layoutDraft?.previousColumns || $scope.general.magnets !== originalMagnets
+                || !angular.equals($scope.settings, originalSettings));
+            if (edited) {
+                $scope.confirmDiscard = true;
+                requestAnimationFrame(() => document.querySelector<HTMLButtonElement>("[data-role='keep-editing']")?.focus());
+            } else {
+                $scope.close();
+            }
+        };
+        $scope.keepEditing = () => {
+            $scope.confirmDiscard = false;
+            requestAnimationFrame(() => document.querySelector<HTMLButtonElement>("#page-settings .actions .deny")?.focus());
+        };
+
+        $scope.navigateSections = (event: KeyboardEvent) => {
+            const buttons = Array.from((event.currentTarget as HTMLElement).querySelectorAll("button"));
+            const index = buttons.indexOf(event.target as HTMLButtonElement);
+            if (index < 0) return;
+            let target: number;
+            switch (event.key) {
+                case "ArrowDown": case "ArrowRight": target = (index + 1) % buttons.length; break;
+                case "ArrowUp": case "ArrowLeft": target = (index + buttons.length - 1) % buttons.length; break;
+                case "Home": target = 0; break;
+                case "End": target = buttons.length - 1; break;
+                default: return;
+            }
+            event.preventDefault();
+            buttons[target].focus();
+            buttons[target].click();
+        };
+
+        async function saveServer() {
+            const server = $scope.server;
+            const active = $rootScope.$server;
+            const previous = active && active !== server ? active : serverCopy;
+            const changed = previous && connectionIdentity(previous) !== connectionIdentity(server);
+            if (!changed && active && server.equals(serverCopy) && server.isConnected) {
                 return;
             }
-            serverCopy = angular.copy($scope.server);
             $scope.connecting = true;
-            return $scope.server.connect().then(() => {
-                return settingsService.updateServer($scope.server);
-            });
+            if (changed) {
+                $rootScope.$broadcast("stop:torrents");
+                $rootScope.$broadcast("wipe:torrents", server);
+                if (active) active.isConnected = false;
+                server.isConnected = false;
+                $rootScope.$server = null;
+                $rootScope.$btclient = null;
+                // An older installation may reach Preferences before its first successful snapshot.
+                await historyStorageKey(previous.id, connectionIdentity(previous), localStorage);
+            }
+            await server.connect();
+            serverCopy = angular.copy(server);
         }
 
         $scope.save = () => {
@@ -190,6 +250,7 @@ export class SettingsPageController {
             }).then(() => {
                 return writeSettings();
             }).then(() => {
+                if ($scope.layoutDraft?.previousColumns) $rootScope.$broadcast("library:reset-widths", $scope.server.id);
                 $scope.close();
                 $rootScope.$broadcast("new:settings", $scope.settings);
                 $notify.ok("Saved Settings", "Your settings have been updated");
@@ -206,6 +267,14 @@ export class SettingsPageController {
         $scope.activeOn = (page: string) => {
             return $scope.page === page ? "active" : "";
         };
+
+        $scope.$on("shortcut:find-sections", (_event: unknown, query: string, matches: Array<{ id: string; label: string }>) => {
+            const terms = query.toLowerCase().split(/\s+/);
+            for (const section of $scope.settingsSections) {
+                const name = "preferences " + section.label.toLowerCase();
+                if (terms.every(term => name.includes(term))) matches.push(section);
+            }
+        });
 
         $scope.toggleDefaultServer = (server: any) => {
             if (server.default === true) {

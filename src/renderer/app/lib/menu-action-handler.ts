@@ -80,9 +80,10 @@ export function createMenuActionHandler({
                     $rootScope.$broadcast("remove-and-delete:torrents");
                 }
                 break;
-            case "open-add-torrent":
+            case "open-add-torrent": {
+                const server = $rootScope.$server;
                 electorrent.torrents.openFiles(true).then((files: Array<PendingTorrentUploadFile & { askUploadOptions?: boolean }>) => {
-                    files.forEach((item) => broadcastTorrentFile(item, true));
+                    if (server === $rootScope.$server) files.forEach((item) => broadcastTorrentFile(item, true));
                 }).catch((error: unknown) => {
                     $rootScope.$emit("notification", {
                         title: "Could not open torrent files",
@@ -93,6 +94,7 @@ export function createMenuActionHandler({
                     $scope.$applyAsync();
                 });
                 break;
+            }
             case "paste-torrent-url":
                 $bittorrent.uploadFromClipboard(!!action.askUploadOptions);
                 break;

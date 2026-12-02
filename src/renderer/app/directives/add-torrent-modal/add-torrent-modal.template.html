@@ -8,7 +8,7 @@
     </div>
     <div class="content">
         <form id="upload-torrent-form" ng-submit="ctl.uploadCurrentTorrent()">
-            <div class="ui negative message" ng-if="ctl.uploadError" role="alert">{{ ctl.uploadError }}</div>
+            <div class="ui negative message" ng-if="ctl.uploadError || ctl.getCurrentTorrentUpload().metadata.problem" role="alert">{{ ctl.uploadError || ctl.getCurrentTorrentUpload().metadata.problem }}</div>
             <h4 class="ui header upload-torrent-heading">
                 <span class="upload-torrent-name" title="{{ ctl.getCurrentTorrentUploadLabel() }}">{{ ctl.getCurrentTorrentUploadLabel() }}</span>
                 <span class="upload-torrent-size" ng-if="ctl.getCurrentTorrentUploadSize() != null">{{ ctl.getCurrentTorrentUploadSize() | bytes }}</span>
@@ -37,7 +37,7 @@
         <button type="button" class="ui black button" ng-disabled="ctl.isLoading" ng-click="ctl.discardCurrentTorrent()">
             {{ torrents.length > 1 ? 'Skip torrent' : 'Cancel' }}
         </button>
-        <button type="submit" form="upload-torrent-form" class="ui green right labeled icon button" ng-class="{loading: ctl.isLoading}" ng-disabled="ctl.isLoading || ctl.noFilesSelected">
+        <button type="submit" form="upload-torrent-form" class="ui green right labeled icon button" ng-class="{loading: ctl.isLoading}" ng-disabled="ctl.isLoading || ctl.noFilesSelected || ctl.getCurrentTorrentUpload().metadata.problem">
             Add Torrent
             <i class="plus icon"></i>
         </button>

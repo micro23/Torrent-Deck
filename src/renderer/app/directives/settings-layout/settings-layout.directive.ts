@@ -7,6 +7,7 @@ export class SettingsLayoutDirective implements IDirective {
     scope = {};
     bindToController = {
         server: "<",
+        draft: "<",
         sortOptions: "<",
     };
     controller = SettingsLayoutController;
