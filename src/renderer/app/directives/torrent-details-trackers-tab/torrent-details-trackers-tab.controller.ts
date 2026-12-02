@@ -1,3 +1,4 @@
+import { DetailPages } from "@renderer/app/lib/detail-pages"
 import { IScope } from "angular"
 import type { SortChange } from "@renderer/app/directives/sorting/sorting.controller"
 import { DEFAULT_TABLE_RESIZE_OPTIONS, type TableResizeOptions } from "@renderer/app/lib/table-resize-options"
@@ -39,9 +40,12 @@ export class TorrentDetailsTrackersTabController {
 
   private sortKey: keyof BittorrentTorrentDetailsTracker = "url"
   private sortDescending = false
+  readonly results = new DetailPages<BittorrentTorrentDetailsTracker>(tracker => [tracker.url, tracker.status, tracker.tier, tracker.message].join(" "))
   private requestId = 0
   private destroyed = false
   private torrentId?: string
+  private editServer?: string
+  private editTorrent?: string
   private trackerToEdit?: BittorrentTorrentDetailsTracker
   private trackerToRemove?: BittorrentTorrentDetailsTracker
 
@@ -76,7 +80,7 @@ export class TorrentDetailsTrackersTabController {
     this.scope.$watchGroup(
       [() => this.scope.torrent, () => this.scope.refresh],
       () => {
-        if (!this.scope.loading && !this.scope.saving) void this.load()
+        if (this.scope.torrent?.id !== this.torrentId || !this.scope.loading && !this.scope.saving) void this.load()
       },
     )
     this.scope.$watchGroup(
@@ -97,6 +101,7 @@ export class TorrentDetailsTrackersTabController {
   changeSorting = ({ sortKey, descending }: SortChange<keyof BittorrentTorrentDetailsTracker>) => {
     this.sortKey = sortKey
     this.sortDescending = descending
+    this.results.page = 1
     this.sortTrackers()
   }
 
@@ -110,6 +115,8 @@ export class TorrentDetailsTrackersTabController {
 
   openAddTracker() {
     if (this.scope.saving) return
+    this.editServer = this.rootScope.$server?.id
+    this.editTorrent = this.scope.torrent?.id
     this.trackerToEdit = undefined
     this.scope.trackerModalTitle = "Add Tracker"
     this.scope.trackerModalAction = "Add"
@@ -120,6 +127,8 @@ export class TorrentDetailsTrackersTabController {
 
   openEditTracker(tracker: BittorrentTorrentDetailsTracker) {
     if (this.scope.saving) return
+    this.editServer = this.rootScope.$server?.id
+    this.editTorrent = this.scope.torrent?.id
     this.trackerToEdit = tracker
     this.scope.trackerModalTitle = "Edit Tracker"
     this.scope.trackerModalAction = "Save"
@@ -130,6 +139,8 @@ export class TorrentDetailsTrackersTabController {
 
   openRemoveTracker(tracker: BittorrentTorrentDetailsTracker) {
     if (this.scope.saving) return
+    this.editServer = this.rootScope.$server?.id
+    this.editTorrent = this.scope.torrent?.id
     this.trackerToRemove = tracker
     this.scope.mutationError = null
     this.scope.removeModalRef?.showModal()
@@ -147,8 +158,16 @@ export class TorrentDetailsTrackersTabController {
     this.scope.removeModalRef?.hideModal()
   }
 
+  private targetChanged() {
+    if (this.editServer !== this.rootScope.$server?.id || this.editTorrent !== undefined && this.editTorrent !== this.scope.torrent?.id) {
+      this.scope.mutationError = "The active transfer changed. Reopen the tracker action for this transfer."
+      return true
+    }
+    return false
+  }
+
   async saveTracker() {
-    if (this.scope.saving) return
+    if (this.scope.saving || this.targetChanged()) return
     const torrent = this.scope.torrent
     const client = this.rootScope.$btclient
     const url = this.scope.trackerUrl?.trim()
@@ -177,7 +196,7 @@ export class TorrentDetailsTrackersTabController {
   }
 
   async removeTracker() {
-    if (this.scope.saving) return
+    if (this.scope.saving || this.targetChanged()) return
     const torrent = this.scope.torrent
     const client = this.rootScope.$btclient
     const tracker = this.trackerToRemove
@@ -205,6 +224,8 @@ export class TorrentDetailsTrackersTabController {
 
     if (this.torrentId !== torrent.id) {
       this.torrentId = torrent.id
+      this.results.query = ""
+      this.results.page = 1
       this.scope.trackers = []
       this.scope.loaded = false
     }
@@ -252,5 +273,6 @@ export class TorrentDetailsTrackersTabController {
         : String(leftValue ?? "").localeCompare(String(rightValue ?? ""), undefined, { sensitivity: "base" })
       return this.sortDescending ? -compared : compared
     })
+    this.results.update(this.scope.sortedTrackers)
   }
 }

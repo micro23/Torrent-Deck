@@ -17,6 +17,9 @@ export class SetLocationModalController {
   scope: SetLocationModalScope;
   rootScope: ElectorrentRootScope;
   modalref: ModalController;
+  checkedDestination?: string;
+  private generation = 0;
+  private serverId?: string;
   savedLocations: SavedLocationConfig[] = [];
 
   constructor(
@@ -31,6 +34,11 @@ export class SetLocationModalController {
     this.scope.loading = false;
     this.scope.error = null;
     this.scope.modalRef = this;
+    this.scope.$on("wipe:torrents", () => {
+      if (!this.scope.torrents.length) return;
+      this.onHidden();
+      this.modalref?.hideModal();
+    });
   }
 
   private getSharedLocation(torrents: any[]) {
@@ -47,12 +55,15 @@ export class SetLocationModalController {
   }
 
   open(torrents: any[]) {
+    this.generation++;
+    this.checkedDestination = undefined;
     const serverId = this.rootScope.$server?.id;
+    this.serverId = serverId;
     const server = serverId ? this.settingsService.getServer(serverId) : undefined;
     this.savedLocations = Array.isArray(server?.savedLocations) ? server.savedLocations : [];
     this.scope.torrents = torrents.slice();
     const sharedLocation = this.getSharedLocation(torrents);
-    this.scope.location = this.savedLocations.some(({ path }) => path === sharedLocation) ? sharedLocation : "";
+    this.scope.location = this.rootScope.$btclient?.checkLocation || this.savedLocations.some(({ path }) => path === sharedLocation) ? sharedLocation : "";
     this.scope.error = null;
     this.scope.loading = false;
 
@@ -62,6 +73,8 @@ export class SetLocationModalController {
   }
 
   onHidden() {
+    this.generation++;
+    this.checkedDestination = undefined;
     this.scope.torrents = [];
     this.scope.location = "";
     this.scope.loading = false;
@@ -84,7 +97,9 @@ export class SetLocationModalController {
   }
 
   async apply() {
-    if (!this.scope.location || !this.scope.torrents.length) {
+    const destination = this.scope.location?.trim();
+    const generation = this.generation;
+    if (this.scope.loading || !destination || !this.scope.torrents.length) {
       return;
     }
 
@@ -95,13 +110,23 @@ export class SetLocationModalController {
       if (!client || typeof client.setLocation !== "function") {
         throw new Error("Set location is not available for the current client");
       }
-      await client.setLocation(this.scope.torrents, this.scope.location);
+      if (this.serverId !== this.rootScope.$server?.id) throw new Error("The active server changed. Reopen Set Location on the current server.");
+      if (this.checkedDestination !== destination) {
+        await client.setLocation(this.scope.torrents, destination);
+        if (generation !== this.generation || this.serverId !== this.rootScope.$server?.id) return;
+        if (client.checkLocation) this.checkedDestination = destination;
+      }
+      await client.checkLocation?.(this.scope.torrents, destination);
+      if (generation !== this.generation || this.serverId !== this.rootScope.$server?.id) return;
       await this.scope.onSaved?.();
-      this.close();
+      if (generation === this.generation) this.close();
     } catch (err: any) {
-      this.scope.error = err?.message || "Failed to set location";
+      if (generation === this.generation) this.scope.error = err?.message || "Failed to set location";
     } finally {
-      this.scope.loading = false;
+      if (generation === this.generation) {
+        this.scope.loading = false;
+        this.scope.$evalAsync();
+      }
     }
   }
 }

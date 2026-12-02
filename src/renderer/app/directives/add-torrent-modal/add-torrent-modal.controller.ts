@@ -58,6 +58,7 @@ export class AddTorrentModalController {
         this.uploadOptions = Object.assign(
             {},
             AddTorrentModalController.defaultTorrentUploadOptions,
+            this.rootScope.$btclient?.features.uploadDefaults,
             configuredOptions || {},
         )
         this.activeTab = "general"
@@ -134,14 +135,21 @@ export class AddTorrentModalController {
 
     async uploadCurrentTorrent() {
         const torrent = this.getCurrentTorrentUpload()
-        if (!torrent || this.isLoading || this.noFilesSelected) return
+        if (!torrent || torrent.metadata?.problem || this.isLoading || this.noFilesSelected) return
         try {
             this.isLoading = true
             this.uploadError = ""
+            const options = { ...this.uploadOptions }
+            const server = this.rootScope.$server
+            const configured = server?.defaultUploadOptionsEnabled ? server.defaultUploadOptions : undefined
+            const defaults = this.rootScope.$btclient?.features.uploadDefaults
+            for (const key of ["startTorrent", "sequentialDownload"] as const) {
+                if (defaults?.[key] !== undefined && configured?.[key] === undefined && options[key] === defaults[key]) delete options[key]
+            }
             if (torrent.type === 'file') {
-                await this.performTorrentUpload(torrent.data, torrent.filename, this.uploadOptions, torrent.sourcePath)
+                await this.performTorrentUpload(torrent.data, torrent.filename, options, torrent.sourcePath)
             } else {
-                await this.performTorrentURIUpload(torrent.uri, this.uploadOptions)
+                await this.performTorrentURIUpload(torrent.uri, options)
             }
             if (this.getCurrentTorrentUpload() !== torrent) return
             this.scope.torrents.shift()

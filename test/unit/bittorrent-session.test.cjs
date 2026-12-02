@@ -19,6 +19,7 @@ function loadModule(filename, modules) {
 function loadManager(runtimes, settings = {}) {
   return loadModule('src/main/lib/bittorrent/manager.ts', {
     'geoip-country': {},
+    '@shared/ipc': { IPC_CHANNELS: { notifications: { push: 'notification' } } },
     '../logger': { warn() {} },
     '../settings': { getAllSettings: () => settings },
     '../torrent-source-file': require('../../src/main/lib/torrent-source-file.ts'),
@@ -146,4 +147,16 @@ test('mock fixture actions are available only in test sessions', async () => {
       await Promise.all([add, clear].map(call => assert.rejects(call, /Unsupported bittorrent action/)))
     }
   }
+})
+
+test('accepted additions surface a label warning without returning a failed upload', async () => {
+  const notice = { title: 'Torrent added without its label', type: 'warning', message: 'Use Set Label to retry.' }
+  const messages = []
+  const window = { ...sender, isDestroyed: () => false, send: (...args) => messages.push(args) }
+  const manager = loadManager([{ actions: [], connect: async () => connection,
+    uploadTorrent: async () => notice, addTorrentUrl: async () => notice }])
+  await manager.connect(window, profile('partial'))
+  await manager.uploadTorrent(window, { filename: 'file.torrent', data: Buffer.from('file') })
+  await manager.addTorrentUrl(window, { uri: 'https://example.test/file.torrent' })
+  assert.deepEqual(messages, [['notification', notice], ['notification', notice]])
 })

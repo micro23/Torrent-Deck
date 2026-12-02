@@ -11,6 +11,7 @@ export class SetLabelModalController {
   static $inject = ["$scope", "$rootScope", "notificationService"];
 
   modalref: ModalController;
+  private generation = 0;
 
   constructor(
     public readonly scope: SetLabelModalScope,
@@ -19,6 +20,11 @@ export class SetLabelModalController {
   ) {
     this.reset();
     this.scope.modalRef = this;
+    this.scope.$on("wipe:torrents", () => {
+      if (!this.scope.torrents.length) return;
+      this.onHidden();
+      this.modalref?.hideModal();
+    });
   }
 
   private reset() {
@@ -27,12 +33,14 @@ export class SetLabelModalController {
   }
 
   open(torrents: any[]) {
+    this.generation++;
     this.scope.label = this.scope.labels[0] || "";
     this.scope.torrents = torrents.slice();
     this.modalref?.showModal();
   }
 
   onHidden() {
+    this.generation++;
     this.reset();
   }
 
@@ -50,6 +58,7 @@ export class SetLabelModalController {
       return;
     }
 
+    const generation = this.generation;
     const labelAction: any = this.rootScope.$btclient?.actionHeader.find((item: any) => item.type === "labels");
     if (!labelAction) {
       return;
@@ -57,9 +66,11 @@ export class SetLabelModalController {
 
     try {
       await labelAction.click.call(this.rootScope.$btclient, this.scope.torrents, this.scope.label);
+      if (generation !== this.generation) return;
       await this.scope.onSaved?.();
-      this.modalref.hideModal();
+      if (generation === this.generation) this.modalref.hideModal();
     } catch (err) {
+      if (generation !== this.generation) return;
       console.error("Set label error", err);
       this.notify.alert("Invalid action", "The label could not be assigned because the server responded with a faulty reply");
     }

@@ -5,7 +5,7 @@ const fs = require('node:fs')
 const vm = require('node:vm')
 const ts = require('typescript')
 
-async function drop(files, isMacOS, keys = {}) {
+async function drop(files, isMacOS, keys = {}, uris = "") {
   const events = []
   const handlers = {}
   let resolveMeta
@@ -17,12 +17,12 @@ async function drop(files, isMacOS, keys = {}) {
   }).outputText
   vm.runInNewContext(source, { exports, Error, Uint8Array, document: {},
     window: { electorrent: { app: { getMeta: () => meta }, torrents: { getPathForFile: file => `/downloads/${file.name}` } } },
-    require: () => ({}),
+    require: name => name === "@shared/transfer-link" ? require("../../src/shared/transfer-link.ts") : ({}),
   })
   const directive = new exports.DragAndDropDirective(root)
   directive.link({ $on() {} }, { on: (name, callback) => { handlers[name] = callback } })
   const fileList = [...files]
-  handlers.drop({ originalEvent: { dataTransfer: { files: fileList } }, ...keys, preventDefault() {}, stopPropagation() {} })
+  handlers.drop({ originalEvent: { dataTransfer: { files: fileList, getData: type => type === "text/uri-list" ? uris : "" } }, ...keys, preventDefault() {}, stopPropagation() {} })
   // Browsers clear access to DataTransfer.files after the drop event returns.
   fileList.length = 0
   resolveMeta({ isMacOS })
@@ -52,4 +52,14 @@ test('one unreadable dropped torrent reports its error without discarding anothe
   assert.equal(events.find(([name]) => name === 'torrents:add')[1].filename, 'valid.torrent')
   const notification = events.find(([name]) => name === 'notification')[1]
   assert.match(notification.message, /missing.torrent: File was removed/)
+})
+
+test('a URI-list drop reviews a single link, ignores comments and rejects ambiguous drops', async () => {
+  const url = 'https://tracker.test/example.torrent'
+  const events = await drop([], true, {}, '# browser title\r\n' + url)
+  const added = events.find(([event]) => event === 'torrents:add')
+  assert.equal(added[1].uri, url)
+  assert.equal(added[2], true)
+  const ambiguous = await drop([], false, {}, url + '\n' + url)
+  assert.ok(!ambiguous.some(([event]) => event === 'torrents:add'))
 })

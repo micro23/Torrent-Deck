@@ -27,8 +27,11 @@
       <button type="button" aria-label="Next file page" ng-disabled="ctl.page === ctl.pageCount" ng-click="ctl.changePage(1, $event)">›</button>
     </nav>
   </div>
-  <div class="ui tiny negative message torrent-details-files-error" ng-if="ctl.scope.selectionError">
+  <div role="alert" class="ui tiny negative message torrent-details-files-error" ng-if="ctl.scope.selectionError">
     {{ ctl.scope.selectionError }}
+    <button type="button" ng-if="ctl.retryPriority" ng-disabled="ctl.scope.selectionUpdating" ng-click="ctl.retryFilePriority()">
+      Retry {{ ctl.retryPriority.ids.size }} {{ ctl.retryPriority.ids.size === 1 ? 'file' : 'files' }}
+    </button>
   </div>
   <form class="torrent-file-tools torrent-file-rename" ng-if="ctl.renameTarget" ng-submit="ctl.renameEntry()">
     <label for="torrent-entry-new-name">Rename {{ ctl.renameTarget.isDirectory ? 'folder' : 'file' }}</label>

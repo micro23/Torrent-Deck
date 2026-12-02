@@ -1,3 +1,4 @@
+import { readDroppedTransferLink } from "@shared/transfer-link";
 import { IAugmentedJQuery, IDirective, IDirectiveFactory, IRootScopeService, IScope } from "angular";
 import { DragAndDropController } from "./drag-and-drop.controller";
 import type { PendingTorrentUploadFile } from "@shared/ipc-contract";
@@ -46,7 +47,7 @@ export class DragAndDropDirective implements IDirective {
             this.$rootScope.$broadcast("torrents:add", {
                 type: "file",
                 filename: file.filename,
-                data: new Uint8Array(file.data),
+                data: file.data,
                 sourcePath: file.sourcePath,
             }, !!file.askUploadOptions);
         });
@@ -93,7 +94,10 @@ export class DragAndDropDirective implements IDirective {
         const onDrop = (event: JQuery.TriggeredEvent) => {
             // The browser protects the drag data store once this event returns.
             // Retain the File objects before waiting for platform metadata.
-            const files = Array.from((event.originalEvent as DragEvent).dataTransfer?.files || []);
+            const server = this.$rootScope.$server;
+            const data = (event.originalEvent as DragEvent).dataTransfer;
+            const files = Array.from(data?.files || []);
+            const link = !files.length && data ? readDroppedTransferLink(data) : null;
             const altKey = !!event.altKey;
             const ctrlKey = !!event.ctrlKey;
             event.preventDefault();
@@ -101,9 +105,14 @@ export class DragAndDropDirective implements IDirective {
             dragging = 0;
 
             metaPromise.then((meta) => {
+                if (server !== this.$rootScope.$server) return [];
                 const advancedKey = meta.isMacOS ? altKey : ctrlKey;
                 const torrentFiles = files.filter((file) => this.isTorrentFile(file));
 
+                if (link) {
+                    this.$rootScope.$applyAsync(() => this.$rootScope.$broadcast("torrents:add", { type: "link", uri: link.uri }, true));
+                    return [];
+                }
                 if (torrentFiles.length === 0) {
                     if (files.length > 0) {
                         this.notifyInvalidFiles();
@@ -125,6 +134,7 @@ export class DragAndDropDirective implements IDirective {
                 }));
             }).then((files) => {
                 this.$rootScope.$applyAsync(() => {
+                    if (server !== this.$rootScope.$server) return;
                     this.broadcastTorrentFiles(files.filter((file): file is PendingTorrentUploadFile => file !== null));
                 });
             }).catch((error: unknown) => {

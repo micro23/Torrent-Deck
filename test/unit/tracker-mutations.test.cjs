@@ -31,7 +31,11 @@ function trackerTab(overrides = {}) {
   const source = ts.transpileModule(fs.readFileSync('src/renderer/app/directives/torrent-details-trackers-tab/torrent-details-trackers-tab.controller.ts', 'utf8'), {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 },
   }).outputText
-  vm.runInNewContext(source, { exports, URL, require: () => ({ DEFAULT_TABLE_RESIZE_OPTIONS: {} }) })
+  const pages = {}
+  vm.runInNewContext(ts.transpileModule(fs.readFileSync('src/renderer/app/lib/detail-pages.ts', 'utf8'), {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 },
+  }).outputText, { exports: pages })
+  vm.runInNewContext(source, { exports, URL, require: name => name.endsWith('detail-pages') ? pages : ({ DEFAULT_TABLE_RESIZE_OPTIONS: {} }) })
   const controller = new exports.TorrentDetailsTrackersTabController(scope, { $btclient: client }, {
     getAllSettings: () => ({ ui: {} }),
   })
@@ -115,4 +119,32 @@ test('failed tracker saves retain the input and can be retried', async () => {
   await tab.controller.saveTracker()
   assert.equal(writes, 2)
   assert.deepEqual(tab.closed, ['save'])
+})
+
+test('tracker searches match equivalent Unicode and pagination follows a shrinking live list', () => {
+  const { scope, controller } = trackerTab()
+  scope.trackers = Array.from({ length: 70 }, (_, tier) => ({ tier, url: 'https://tracker.example/' + tier }))
+  scope.trackers.push({ tier: 70, url: 'https://tracker.example/Café' })
+  controller.sortTrackers()
+  assert.equal(controller.results.rows.length, 50)
+  controller.results.refresh(2)
+  assert.equal(controller.results.rows.length, 21)
+  controller.results.query = 'cafe\u0301 tracker'
+  controller.results.refresh(1)
+  assert.equal(controller.results.rows[0].tier, 70)
+  controller.results.query = ''
+  controller.results.refresh(2)
+  scope.trackers = scope.trackers.slice(0, 12)
+  controller.sortTrackers()
+  assert.equal(controller.results.page, 1)
+  assert.equal(controller.results.rows.length, 12)
+})
+
+test('a tracker confirmation from the previous transfer cannot remove a tracker from the current one', async () => {
+  const { scope, controller, calls } = trackerTab()
+  controller.openRemoveTracker({ url })
+  scope.torrent = { id: 'another-transfer' }
+  await controller.removeTracker()
+  assert.equal(calls.length, 0)
+  assert.match(scope.mutationError, /active transfer changed/i)
 })

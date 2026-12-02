@@ -1,4 +1,5 @@
 import { $, $$, browser } from "@wdio/globals"
+import { Key } from "webdriverio"
 import type { Torrent } from "../../e2e"
 import { clickVisibleElement } from "../../e2e/geometry"
 import { eventually } from "../../e2e/eventually"
@@ -19,7 +20,7 @@ describe("torrent library navigation", function () {
     try {
       await eventually(() => empty.$("h2").getText()).equals("No torrents yet")
       await empty.$("button=Add torrent").waitForDisplayed()
-      for (const prefix of ["atlas", "harbor"]) {
+      for (const prefix of ["atlas-café", "harbor"]) {
         const filename = await createTorrentFile(getTestFixture().tracker, {
           torrentName: createUniqueLabel(prefix),
           files: { "first.txt": 1, "second.txt": 1 },
@@ -29,8 +30,14 @@ describe("torrent library navigation", function () {
         await torrent.waitForExist()
       }
 
-      await search.setValue("atlas")
+      await search.setValue("cafe\u0301")
       await eventually(() => $(".library-results [role='status']").getText()).equals("Showing 1 of 2 torrents")
+      await browser.keys("ArrowDown")
+      const match = $(rowSelector)
+      await eventually(() => match.getAttribute("aria-current")).equals("true")
+      await clickVisibleElement("#torrentTable .torrent-select-results")
+      await $("torrent-sidebar [data-state='all']").click()
+      await eventually(() => $$(rowSelector + ".active").length).equals(1)
       await $("torrent-sidebar [data-state='error']").click()
       await eventually(() => empty.$("h2").getText()).equals("No matching torrents")
       await clickVisibleElement(".library-empty .library-action")
@@ -49,6 +56,11 @@ describe("torrent library navigation", function () {
       await browser.keys("ArrowUp")
       await eventually(currentId).equals(first)
       await eventually(() => $$(`${rowSelector}.active`).length).equals(0)
+      await browser.keys([Key.Shift, Key.ArrowDown])
+      await eventually(() => $$(`${rowSelector}.active`).length).equals(2)
+      await browser.keys([Key.Shift, Key.ArrowUp])
+      await eventually(currentId).equals(first)
+      await eventually(() => $$(`${rowSelector}.active`).length).equals(1)
     } finally {
       if (await clear.isExisting()) await clear.click()
       const close = $("[data-role='torrent-details-close']")

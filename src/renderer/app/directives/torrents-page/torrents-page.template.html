@@ -122,7 +122,8 @@
                                 class="prompt"
                                 type="search"
                                 name="query"
-                                aria-label="Search torrents by name, info hash, or tracker"
+                                aria-label="Search torrents by name, info hash, tracker, state, label, or download folder"
+                                ng-keydown="navigateFromSearch($event)"
                                 aria-controls="torrentTable"
                                 placeholder="Search torrents..."
                                 ng-model="filters.search"
@@ -261,11 +262,11 @@
                 <div class="dh-stat amber"><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h14l3 9v7a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-7zM2 12h20M6 16h.01M10 16h.01"/></svg></i><div><span>Free space</span><strong>{{freeDiskSpace != null ? (freeDiskSpace | bytes:1) : '—'}}</strong><small>Download folder</small></div></div>
             </section>
             <section class="dh-chart" aria-label="Transfer speed history">
-                <header><strong>Transfer speed</strong><select aria-label="Speed chart range" ng-model="deckChartMinutes" ng-change="updateDeckChart()" ng-options="range.minutes as range.label for range in [{minutes:5,label:'Last 5 minutes'},{minutes:60,label:'Last hour'},{minutes:720,label:'Last 12 hours'},{minutes:1440,label:'Last day'},{minutes:43200,label:'Last 30 days'},{minutes:129600,label:'Last 90 days'}]"></select>
-                <details><summary>Custom</summary><form ng-submit="updateDeckChart()"><label>Minutes (up to 90 days)<input type="number" min="1" max="129600" step="1" ng-model="deckChartMinutes" required></label><button type="submit">Apply</button></form></details></header>
+                <header><strong>Transfer speed</strong><select aria-label="Speed chart range" ng-model="deckChart.minutes" ng-change="updateDeckChart(deckChart.minutes)" ng-options="range.minutes as range.label for range in [{minutes:1,label:'Last minute'},{minutes:5,label:'Last 5 minutes'},{minutes:60,label:'Last hour'},{minutes:720,label:'Last 12 hours'},{minutes:1440,label:'Last day'},{minutes:43200,label:'Last 30 days'},{minutes:129600,label:'Last 90 days'}]"></select>
+                <details><summary>Custom</summary><form ng-submit="updateDeckChart(deckChart.customMinutes)"><label>Minutes (up to 90 days)<input type="number" min="1" max="129600" step="1" ng-model="deckChart.customMinutes" required></label><button type="submit">Apply</button></form></details></header>
                 <div class="dh-chart-legend"><span>● Download <b>{{totalDownloadSpeed | speed}}</b></span><span>● Upload <b>{{totalUploadSpeed | speed}}</b></span></div>
-                <div class="dh-plot"><span>{{deckChartMax | speed}}</span><svg viewBox="0 0 700 125" preserveAspectRatio="none" role="img" aria-label="Transfer speeds; gaps indicate missing samples"><path d="M0 10H700M0 60H700M0 110H700" stroke="#262c37" stroke-dasharray="2 5" fill="none"></path><path ng-attr-d="{{deckHistoryPaths[0]}}" fill="none" stroke="#3ecf8e" stroke-width="1.8" vector-effect="non-scaling-stroke"></path><path ng-attr-d="{{deckHistoryPaths[1]}}" fill="none" stroke="#5b9dff" stroke-width="1.8" vector-effect="non-scaling-stroke"></path></svg><div class="dh-axis"><span ng-repeat="label in deckChartLabels track by $index">{{label}}</span></div></div>
-                <small class="dh-history-note">Recorded while Torrent-Deck is open · saved per server{{connectionLost ? ' · connection interrupted' : ''}}</small>
+                <div class="dh-plot"><span>{{deckChartMax | speed}}</span><svg viewBox="0 0 700 125" preserveAspectRatio="none" role="img" aria-label="Transfer speeds; gaps indicate missing samples"><path d="M0 10H700M0 60H700M0 110H700" stroke="#262c37" stroke-dasharray="2 5" fill="none"></path><path stroke-linecap="round" ng-attr-d="{{deckHistoryPaths[0]}}" fill="none" stroke="#3ecf8e" stroke-width="1.8" vector-effect="non-scaling-stroke"></path><path stroke-linecap="round" ng-attr-d="{{deckHistoryPaths[1]}}" fill="none" stroke="#5b9dff" stroke-width="1.8" vector-effect="non-scaling-stroke"></path></svg><div class="dh-axis"><span ng-repeat="label in deckChartLabels track by $index">{{label}}</span></div></div>
+                <small class="dh-history-note">{{usingDaemonHistory ? 'Daemon history · recorded while Torrent-Deck is closed' : 'Recorded while Torrent-Deck is open · saved per server'}}{{daemonHistoryStale ? ' · retrying history' : ''}}{{connectionLost ? ' · connection interrupted' : ''}}</small>
             </section>
         </div>
         <section class="midnight-observations" aria-label="Session telemetry" ng-if="$root.deckTheme === 'dark'">
@@ -383,20 +384,24 @@
         </div>
         <div class="content">
             <p>{{ getDeleteConfirmationMessage() }}</p>
+            <ul class="torrent-removal-targets" ng-if="deleteConfirmation.torrents.length > 1" aria-label="Torrents to remove">
+                <li ng-repeat="torrent in deleteConfirmation.torrents track by torrent.id">{{ torrent.decodedName || torrent.name || torrent.id }}</li>
+            </ul>
+            <div class="ui negative message" role="alert" ng-if="deleteConfirmation.error">{{ deleteConfirmation.error }}</div>
             <p ng-if="deleteConfirmation.mode === 'remove-options' &amp;&amp; !deleteConfirmation.deleteDataAction">This client does not offer file deletion through Torrent-Deck.</p>
         </div>
         <div class="actions">
-            <button type="button" class="ui black deny button">
+            <button ng-disabled="deleteConfirmation.busy" type="button" class="ui black deny button">
                 Cancel
             </button>
-            <button type="button" ng-if="deleteConfirmation.mode === 'remove-options'" class="ui button" data-role="remove-torrent-only" ng-click="confirmRemoveSelection(false)">
+            <button ng-disabled="deleteConfirmation.busy" type="button" ng-if="deleteConfirmation.mode === 'remove-options'" class="ui button" data-role="remove-torrent-only" ng-click="confirmRemoveSelection(false)">
                 Remove torrent only
             </button>
-            <button type="button" ng-if="deleteConfirmation.mode === 'remove-options' &amp;&amp; deleteConfirmation.deleteDataAction" class="ui red right labeled icon button" data-role="remove-torrent-and-files" ng-click="confirmRemoveSelection(true)">
+            <button ng-disabled="deleteConfirmation.busy" type="button" ng-if="deleteConfirmation.mode === 'remove-options' &amp;&amp; deleteConfirmation.deleteDataAction" class="ui red right labeled icon button" data-role="remove-torrent-and-files" ng-click="confirmRemoveSelection(true)">
                 Remove torrent and downloaded files
                 <i class="trash icon"></i>
             </button>
-            <button type="button" ng-if="deleteConfirmation.mode !== 'remove-options'" class="ui red right labeled icon approve button">
+            <button ng-disabled="deleteConfirmation.busy" type="button" ng-if="deleteConfirmation.mode !== 'remove-options'" class="ui red right labeled icon approve button">
                 {{ deleteConfirmation.label || "Delete" }}
                 <i class="trash icon"></i>
             </button>

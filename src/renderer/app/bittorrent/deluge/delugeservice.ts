@@ -48,6 +48,10 @@ export class DelugeClient extends TorrentClient<DelugeTorrent> {
         }, data.freeDiskSpace)
     }
 
+    getSpeedHistory(minutes: number) {
+        return window.electorrent.bittorrent.getSpeedHistory(minutes)
+    }
+
     defaultPath(): string {
       return "/"
     }
@@ -104,6 +108,18 @@ export class DelugeClient extends TorrentClient<DelugeTorrent> {
         return this.remove(torrents)
     }
 
+    setTransferOption(torrent: DelugeTorrent, field: string, value: boolean): Promise<void> {
+        return invokeAction("setTransferOption", [torrent.id], field, value)
+    }
+
+    setLocation(torrents: DelugeTorrent[], location: string): Promise<void> {
+        return invokeAction("setLocation", torrents.map(torrent => torrent.id), location)
+    }
+
+    checkLocation(torrents: DelugeTorrent[], location: string): Promise<void> {
+        return invokeAction("checkLocation", torrents.map(torrent => torrent.id), location)
+    }
+
     setSpeedLimits(torrents: DelugeTorrent[], options: TorrentSpeedLimitOptions): Promise<void> {
         return invokeAction("setSpeedLimits", torrents.map((torrent) => torrent.id), options)
     }
@@ -123,6 +139,7 @@ export class DelugeClient extends TorrentClient<DelugeTorrent> {
             return limit == null ? null : (limit < 0 ? -1 : limit * 1024)
         }
 
+        const shareRatio = this.toNumber(info.shareRatio) ?? torrent.ratio
         return this.compactTorrentDetailsSections([
             this.createTorrentDetailsSection("overview", "Overview", [
                 this.createTorrentDetailsField("name", "Name", torrent.name),
@@ -137,7 +154,7 @@ export class DelugeClient extends TorrentClient<DelugeTorrent> {
             this.createTorrentDetailsSection("transfer", "Transfer", [
                 this.createTorrentDetailsField("downloaded", "Downloaded", this.toNumber(info.totalDownloaded) ?? torrent.downloaded, "bytes"),
                 this.createTorrentDetailsField("uploaded", "Uploaded", this.toNumber(info.totalUploaded) ?? torrent.uploaded, "bytes"),
-                this.createTorrentDetailsField("ratio", "Share Ratio", this.toNumber(info.shareRatio) ?? torrent.ratio, "ratio"),
+                this.createTorrentDetailsField("ratio", "Share Ratio", shareRatio === -1 ? Infinity : shareRatio, "ratio", { allowEmpty: shareRatio === -1 || shareRatio === Infinity }),
                 this.createTorrentDetailsField("ratio-limit", "Ratio Limit", this.toNumber(info.ratioLimit) ?? torrent.ratioLimit, "ratio"),
                 this.createTorrentDetailsField("download-speed", "Download Speed", this.toNumber(info.downloadSpeed) ?? torrent.downloadSpeed, "speed"),
                 this.createTorrentDetailsField("upload-speed", "Upload Speed", this.toNumber(info.uploadSpeed) ?? torrent.uploadSpeed, "speed"),

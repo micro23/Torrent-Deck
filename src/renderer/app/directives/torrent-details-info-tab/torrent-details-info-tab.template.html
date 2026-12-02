@@ -8,6 +8,7 @@
       <p>{{ ctl.scope.error }}</p>
     </div>
   </div>
+  <div class="ui negative message" role="alert" ng-if="ctl.optionError">{{ ctl.optionError }}</div>
   <section
     ng-if="!ctl.scope.error"
     class="torrent-details-section"
@@ -38,6 +39,8 @@
             title="{{ ctl.fieldTitle(field) || 'Copy value' }}"
             aria-label="Copy {{ field.label }} value"
           >{{ ctl.formatFieldValue(field) }}</button>
+          <button ng-if="ctl.editable(field)" type="button" class="ui mini button" ng-disabled="ctl.saving"
+            ng-click="ctl.changeOption(field)" ng-attr-aria-label="{{ (field.value ? 'Disable ' : 'Enable ') + field.label }}">{{ field.value ? 'Disable' : 'Enable' }}</button>
         </dd>
       </div>
     </dl>

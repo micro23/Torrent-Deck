@@ -8,6 +8,16 @@
       <p>{{ ctl.scope.error }}</p>
     </div>
   </div>
+  <div class="torrent-file-tools" ng-if="ctl.scope.sortedPeers.length || ctl.results.query">
+    <input type="search" aria-label="Search peers" placeholder="Find peers…" ng-model="ctl.results.query"
+      ng-change="ctl.results.refresh(1)" ng-model-options="{ debounce: 75 }">
+    <span role="status" ng-if="ctl.results.query">{{ ctl.results.count }} of {{ ctl.scope.sortedPeers.length }} peers</span>
+    <nav class="torrent-file-pages" aria-label="Peer pages" ng-if="ctl.results.pages > 1">
+      <button type="button" aria-label="Previous peer page" ng-disabled="ctl.results.page === 1" ng-click="ctl.results.refresh(ctl.results.page - 1)">‹</button>
+      <span role="status">{{ ctl.results.page }} / {{ ctl.results.pages }}</span>
+      <button type="button" aria-label="Next peer page" ng-disabled="ctl.results.page === ctl.results.pages" ng-click="ctl.results.refresh(ctl.results.page + 1)">›</button>
+    </nav>
+  </div>
   <div class="torrent-details-peers-content torrent-details-table-content" tabindex="0" role="region" aria-label="Torrent peers, all fields fit this panel" ng-if="!ctl.scope.error && (!ctl.scope.loading || ctl.scope.loaded)">
     <table
       id="torrentDetailsPeersTable"
@@ -28,7 +38,8 @@
         </tr>
       </thead>
       <tbody>
-        <tr ng-repeat="peer in ctl.scope.sortedPeers track by (peer.ip + ':' + peer.port + ':' + $index)" data-peer-ip="{{ peer.ip }}">
+      <tr ng-if="ctl.scope.sortedPeers.length && !ctl.results.count"><td class="torrent-details-empty-state" colspan="11">No matching peers.</td></tr>
+        <tr ng-repeat="peer in ctl.results.rows track by (peer.ip + ':' + peer.port + ':' + $index)" data-peer-ip="{{ peer.ip }}">
           <td data-col="country">
             <span class="torrent-details-country-flag" title="{{ ctl.countryName(peer) }}" aria-hidden="true">{{ ctl.countryFlag(peer) }}</span>
             <span>{{ ctl.countryName(peer) }}</span>

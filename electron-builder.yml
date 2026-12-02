@@ -1,3 +1,5 @@
+asarUnpack:
+  - torrent-inspection-worker.cjs
 electronLanguages:
   - en
 directories:

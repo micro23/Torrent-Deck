@@ -32,10 +32,12 @@ settings-page {
         background-color: @pageForeground;
         border-right: 1px solid @borderColor;
 
-        .nav { margin: 0; padding: 1em; }
-        .nav li { margin: .2em 0; padding: 10px; font-size: 15px; list-style: none; border-radius: 5px; cursor: pointer; }
-        .nav li.active,
-        .nav li:hover { background: @highlightBackground !important; }
+        overflow-y: auto;
+        .settings-category-picker { display: none; }
+        .nav { display: grid; margin: 0; padding: 1em; }
+        .nav button { margin: .2em 0; padding: 10px; color: inherit; background: transparent; border: 0; border-radius: 5px; text-align: left; font: inherit; font-size: 15px; cursor: pointer; }
+        .nav button.active,
+        .nav button:hover { background: @highlightBackground !important; }
         .nav .active { font-weight: 700; }
         .nav .active i { color: #2185d0 !important; }
     }
@@ -88,12 +90,18 @@ settings-page {
             border-right: 0;
             border-bottom: 1px solid @borderColor;
             .nav { display: flex; flex-wrap: wrap; gap: 4px; padding: 8px; }
-            .nav li { margin: 0; padding: 8px; font-size: 12px; }
+            .nav button { margin: 0; padding: 8px; font-size: 12px; }
         }
         .settings.sidebar + .container { width: 100%; }
         .container > .content { padding: 12px; }
         .ui.form .fields { flex-wrap: wrap; row-gap: 12px; }
         .ui.form .fields > .field { flex: 1 1 180px; min-width: 0; width: auto; }
         .ui.form :is(input, select, textarea, .ui.input, .ui.dropdown) { min-width: 0; max-width: 100%; }
+    }
+    @media (max-width: 540px), (max-width: 900px) and (max-height: 420px) {
+        .settings.sidebar {
+            .nav { display: none; }
+            .settings-category-picker { display: block; width: calc(100% - 16px); margin: 6px 8px; padding: 5px; }
+        }
     }
 }

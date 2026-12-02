@@ -213,6 +213,29 @@ describe("settings", function () {
     await this.app.torrentsPageIsVisible()
   })
 
+  it("preserves a draft across Preferences shortcuts and allows an explicit discard", async function () {
+    this.timeout(45_000)
+    const setting = "Always prompt for upload options"
+    await this.app.settingsGotoTab("general")
+    const initial = await this.app.getGeneralToggleState(setting)
+    await this.app.setGeneralToggle(setting, !initial)
+    await browser.keys(["Control", "k"])
+    await $("#command-palette-search").setValue("preferences layout")
+    await $(".deck-command-list").$("button*=Layout").click()
+    await $("#page-settings-layout").waitForDisplayed()
+    await this.app.settingsGotoTab("general")
+    assert.equal(await this.app.getGeneralToggleState(setting), !initial)
+    await $("#page-settings .actions .deny").click()
+    await $("[data-role='keep-editing']").click()
+    assert.equal(await this.app.getGeneralToggleState(setting), !initial)
+    await $("#page-settings .actions .deny").click()
+    await $("button=Discard changes").click()
+    await this.app.torrentsPageIsVisible()
+    await this.app.openSettings()
+    await this.app.settingsGotoTab("general")
+    assert.equal(await this.app.getGeneralToggleState(setting), initial)
+  })
+
   it("save returns to the torrents page and preferences reopen", async function () {
     await this.app.settingsSave()
     await this.app.torrentsPageIsVisible()

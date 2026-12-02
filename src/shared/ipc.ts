@@ -30,6 +30,7 @@ export const IPC_CHANNELS = {
     bittorrent: {
         connect: 'bittorrent:connect',
         disconnect: 'bittorrent:disconnect',
+        getSpeedHistory: 'bittorrent:get-speed-history',
         getSnapshot: 'bittorrent:get-snapshot',
         addTorrentUrl: 'bittorrent:add-torrent-url',
         uploadTorrent: 'bittorrent:upload-torrent',

@@ -339,7 +339,7 @@ export const serverService = ['$q', 'notificationService', '$bittorrent', '$btcl
 
         Server.prototype.parseColumns = function(data) {
             const columns = this.defaultColumns()
-            if(!data || data.length === 0) return columns
+            if (!Array.isArray(data) || !data.length) return columns
 
             // Replace the untouched pre-Deck default layout once. Custom column
             // selections continue to use their saved names and order.
@@ -368,7 +368,8 @@ export const serverService = ['$q', 'notificationService', '$bittorrent', '$btcl
                 "Upload total": "Uploaded",
                 "Upload Total": "Uploaded",
             }
-            const savedColumns = data.map((name) => aliases[name] || name)
+            const savedColumns = data.filter(name => typeof name === "string").map(name => aliases[name] || name)
+            if (!columns.some(column => savedColumns.includes(column.name))) return columns
             columns.sort(zipsort(columns, savedColumns))
             columns.forEach((column) => {
                 column.enabled = savedColumns.some((entry) => (entry === column.name))
@@ -390,7 +391,7 @@ export const serverService = ['$q', 'notificationService', '$bittorrent', '$btcl
                 client.extraColumns.forEach((column) => {
                     const normalizedName = column.name.toLowerCase()
                     if (!columnNames.has(normalizedName)) {
-                        columns.push(column)
+                        columns.push(angular.copy(column))
                         columnNames.add(normalizedName)
                     }
                 })

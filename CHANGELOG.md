@@ -1,5 +1,13 @@
 # Changes since the Electorrent fork
 
+## 2.19.36 — Deluge WebUI updates for the desktop
+
+- Review v2 and hybrid torrent files, including colliding filenames and padding. Drop a magnet or torrent URL onto the library, or open the existing transfer when its hash matches.
+- Open a torrent by name or hash from the command palette, including transfers hidden by filters. Library search also understands states, storage paths and equivalent Unicode spellings. Keep visible selections when changing filters.
+- Search and page through peers and trackers. Review every torrent in a bulk removal and retry failed items. Check a pending storage move, file priority or speed limit against what Deluge actually reports.
+- Darkhand can show the Deluge Deck daemon’s recorded speeds and falls back to history collected on the desktop across themes. The chart preserves gaps during outages and labels one-minute views in seconds.
+- Return online and refresh the library using the current session. Navigate Preferences and the theme gallery with the keyboard, protect unsaved edits, and reset or undo a column layout.
+
 ## 2.19.34 — client controls, System theme and macOS packaging
 
 - Restore the Stop command in µTorrent and refresh torrent properties after saving a ratio limit.

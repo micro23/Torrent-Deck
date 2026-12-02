@@ -40,6 +40,14 @@ const server = http.createServer(async (req, res) => {
     case 'core.get_enabled_plugins': result = []; break
     case 'core.get_config_values': result = { download_location: '/downloads' }; break
     case 'core.get_free_space': result = 1024; break
+    case 'delugedeck.get_speed_history':
+      if (rpc.params[0] === 60000) {
+        res.end(JSON.stringify({ id: rpc.id, result: null, error: { message: 'Unknown method' } }))
+        return
+      }
+      assert.deepEqual(rpc.params, [300000, 600])
+      result = { now, interval: 15000, samples: [[now, 2, 3], [now, -1, 2]] }
+      break
     case 'web.update_ui': result = { torrents: {}, stats: {} }; break
     default: throw new Error('Unexpected RPC method')
   }
@@ -57,12 +65,16 @@ const server = http.createServer(async (req, res) => {
         HTTP_LOGIN_TIMEOUT: 3000, HTTP_REQUEST_TIMEOUT: 3000,
         serverUrl: (s, endpoint) => 'http://127.0.0.1:' + s.port + '/' + endpoint,
         defer: fn => new Promise((resolve, reject) => fn((err, value) => err ? reject(err) : resolve(value))),
-      } : require(name),
+      } : name === '@shared/transfer-link' ? require('./src/shared/transfer-link.ts')
+        : name === './torrent-metadata' ? require('./src/main/lib/bittorrent/clients/deluge/torrent-metadata.ts') : require(name),
     })
     const api = new exports.DelugeRuntime()
     const connection = await api.connect({ port: server.address().port, password: 'fixture-password' })
     assert.equal(connection.version, '2.2.0')
     assert.equal(Object.keys((await api.getSnapshot()).torrents).length, 0)
+    assert.equal(await api.getSpeedHistory(1), null, 'the desktop can fall back when the recorder is disabled')
+    const history = await api.getSpeedHistory(5)
+    assert.deepEqual(JSON.parse(JSON.stringify(history.samples)), [[history.now, 2, 3]])
     assert.equal(methods.filter(method => method === 'auth.login').length, 1)
     const cookies = api.requestOptions.jar.getCookies(api.rpcUrl)
     const session = cookies.find(cookie => cookie.key === 'session')

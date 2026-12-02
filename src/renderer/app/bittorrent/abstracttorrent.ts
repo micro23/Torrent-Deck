@@ -381,7 +381,7 @@ export abstract class Torrent implements TorrentProps {
     static COL_ETA = new Column({
       name: 'ETA',
       enabled: true,
-      template: '{{torrent.eta | eta}}',
+      template: '{{torrent.eta | eta:torrent.reportsLongEta}}',
       attribute: 'eta',
       sort: Column.NATURAL_NUMBER_ASC
     })

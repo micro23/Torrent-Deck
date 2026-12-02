@@ -22,6 +22,31 @@ export class SettingsGeneralController {
         });
     }
 
+    navigateGallery(event: KeyboardEvent) {
+        if (!["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Home", "End"].includes(event.key)) return;
+        const current = event.currentTarget as HTMLButtonElement;
+        const gallery = current.closest(".deck-theme-gallery");
+        if (!gallery) return;
+        const cards = Array.from(gallery.querySelectorAll<HTMLButtonElement>(".deck-theme-preview"));
+        const index = cards.indexOf(current);
+        let target: HTMLButtonElement | undefined;
+        if (event.key === "Home" || event.key === "End") {
+            target = event.key === "Home" ? cards[0] : cards[cards.length - 1];
+        } else if (event.key === "ArrowRight" || event.key === "ArrowLeft") {
+            target = cards[index + (event.key === "ArrowRight" ? 1 : -1)];
+        } else {
+            const rect = current.getBoundingClientRect();
+            const direction = event.key === "ArrowDown" ? 1 : -1;
+            const candidates = cards.map(card => ({ card, box: card.getBoundingClientRect() }))
+                .filter(({ box }) => (box.top - rect.top) * direction > 2)
+                .sort((a, b) => Math.abs(a.box.top - rect.top) - Math.abs(b.box.top - rect.top)
+                    || Math.abs(a.box.left - rect.left) - Math.abs(b.box.left - rect.left));
+            target = candidates[0]?.card;
+        }
+        event.preventDefault();
+        target?.focus();
+    }
+
     themePreview(theme: any) {
         const basename = theme.basename === "system" ? "dark" : theme.basename;
         return `${basename}-optimized.webp`;

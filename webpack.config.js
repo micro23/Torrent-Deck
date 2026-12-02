@@ -234,7 +234,7 @@ function makeNodeConfig({ name, entry, target, tsConfig }) {
     entry,
     output: {
       path: outDir,
-      filename: '[name].js',
+      filename: ({ chunk }) => chunk?.name === 'torrent-inspection-worker' ? '[name].cjs' : '[name].js',
       libraryTarget: 'commonjs2',
     },
     target,
@@ -269,6 +269,7 @@ const mainConfig = makeNodeConfig({
   name: 'main',
   entry: {
     main: path.resolve(__dirname, 'src/main/main.ts'),
+    'torrent-inspection-worker': path.resolve(__dirname, 'src/main/lib/bittorrent/clients/deluge/torrent-inspection-worker.ts'),
   },
   target: 'electron-main',
   tsConfig: 'src/main/tsconfig.json',

@@ -1,3 +1,4 @@
+import { DetailPages } from "@renderer/app/lib/detail-pages"
 import { IScope } from "angular"
 import type { SortChange } from "@renderer/app/directives/sorting/sorting.controller"
 import { DEFAULT_TABLE_RESIZE_OPTIONS, type TableResizeOptions } from "@renderer/app/lib/table-resize-options"
@@ -28,6 +29,7 @@ interface TorrentDetailsPeerColumn {
 export class TorrentDetailsPeersTabController {
   static $inject = ["$scope", "$rootScope", "settingsService"]
 
+  readonly results = new DetailPages<BittorrentTorrentPeer>(peer => [peer.ip, peer.port, peer.client, this.countryName(peer), peer.countryCode, peer.connection, peer.flags].join(" "))
   private requestId = 0
   private torrentId?: string
 
@@ -60,7 +62,7 @@ export class TorrentDetailsPeersTabController {
     this.scope.$watchGroup(
       [() => this.scope.torrent, () => this.scope.refresh],
       () => {
-        if (!this.scope.loading) void this.load()
+        if (this.scope.torrent?.id !== this.torrentId || !this.scope.loading) void this.load()
       },
     )
     this.scope.$watchGroup(
@@ -79,6 +81,7 @@ export class TorrentDetailsPeersTabController {
   changeSorting = ({ sortKey, descending }: SortChange<TorrentDetailsPeerColumn["id"]>) => {
     this.sortKey = sortKey
     this.sortDescending = descending
+    this.results.page = 1
     this.sortPeers()
   }
 
@@ -106,6 +109,8 @@ export class TorrentDetailsPeersTabController {
 
     if (this.torrentId !== torrent.id) {
       this.torrentId = torrent.id
+      this.results.query = ""
+      this.results.page = 1
       this.scope.peers = { items: [] }
       this.scope.loaded = false
     }
@@ -154,5 +159,6 @@ export class TorrentDetailsPeersTabController {
         : String(leftValue ?? "").localeCompare(String(rightValue ?? ""), undefined, { sensitivity: "base" })
       return this.sortDescending ? -compared : compared
     })
+    this.results.update(this.scope.sortedPeers)
   }
 }

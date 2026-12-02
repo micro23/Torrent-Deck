@@ -140,13 +140,13 @@ describe("torrent columns", function () {
   })
 
   it("shows a sensible ETA column value", async function () {
-    assert.match((await torrent.getColumn("eta")).trim(), /^(|a few seconds|a minute|\d+ minutes?|an hour|\d+ hours?|a day|\d+ days?)$/)
+    assert.match((await torrent.getColumn("eta")).trim(), /^(|a few seconds|a minute|\d+ minutes?|an hour|\d+ hours?|a day|\d+ days?|a month|\d+ months?|a year)$/)
   })
 
   it("shows a sensible Ratio column value", async function () {
-    await eventually(() => torrent.getColumn("ratio")).matches(/^-?\d+\.\d{2}$/, { timeout: 20 * 1000 })
+    await eventually(() => torrent.getColumn("ratio")).matches(/^(?:-?\d+\.\d{2}|∞)$/, { timeout: 20 * 1000 })
 
-    assert.match((await torrent.getColumn("ratio")).trim(), /^-?\d+\.\d{2}$/)
+    assert.match((await torrent.getColumn("ratio")).trim(), /^(?:-?\d+\.\d{2}|∞)$/)
   })
 
   it("shows a sensible Label column value", async function () {

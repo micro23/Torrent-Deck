@@ -21,7 +21,7 @@ interface AppShellScope extends IScope {
     showTitleBarMenu: () => boolean;
     hasBrowserTitleBarMenu: boolean;
     commandPaletteOpen: boolean;
-    commandSearch: string;
+    palette: { query: string; torrents: Array<{ id: string; name: string }>; sections: Array<{ id: string; label: string }> };
     [key: string]: any;
 }
 
@@ -47,6 +47,7 @@ export class AppShellController {
         let loadingTimer: angular.IPromise<void> | undefined;
         let page: string | null = null;
         let activeConnectionId = 0;
+        let settingsReturnFocus: HTMLElement | null = null;
         let initialLaunchPayloadDelivered = false;
         let initialLaunchPayloadPromise: Promise<LaunchPayload> | null = null;
         const pendingMagnets: Array<PendingTorrentUploadLink & { askUploadOptions?: boolean }> = [];
@@ -69,7 +70,29 @@ export class AppShellController {
         $scope.currentPage = () => page;
         $scope.showTitleBarMenu = () => $scope.hasBrowserTitleBarMenu;
         $scope.commandPaletteOpen = false;
-        $scope.commandSearch = "";
+        $scope.palette = { query: "", torrents: [], sections: [] };
+        $scope.closePalette = () => { $scope.commandPaletteOpen = false; };
+        $scope.findPaletteTorrents = () => {
+            const matches: Array<{ id: string; name: string }> = [];
+            const query = $scope.palette.query.trim();
+            $scope.palette.sections = [];
+            if (query && (page === PAGE_TORRENTS || page === PAGE_SETTINGS)) {
+                $scope.$broadcast("shortcut:find-sections", query, $scope.palette.sections);
+            }
+            if (page === PAGE_TORRENTS && query) {
+                $scope.$broadcast("shortcut:find-torrents", query, matches);
+            }
+            $scope.palette.torrents = matches;
+        };
+        $scope.openPaletteTorrent = (id: string) => {
+            $scope.closePalette();
+            if (page === PAGE_TORRENTS) $scope.$broadcast("shortcut:open-torrent", id);
+        };
+        $scope.openPaletteSection = (id: string) => {
+            $scope.closePalette();
+            $scope.$emit("show:settings");
+            $scope.$broadcast("settings:page", id);
+        };
 
         const shortcutKeyDown = (event: KeyboardEvent) => {
             const target = event.target instanceof Element ? event.target : null;
@@ -78,7 +101,9 @@ export class AppShellController {
             if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
                 event.preventDefault();
                 $scope.commandPaletteOpen = true;
-                $scope.commandSearch = "";
+                $scope.palette.query = "";
+                $scope.palette.torrents = [];
+                $scope.palette.sections = [];
                 $scope.$applyAsync();
                 $timeout(() => document.querySelector<HTMLInputElement>("#command-palette-search")?.focus());
                 return;
@@ -117,9 +142,18 @@ export class AppShellController {
             if (command === "refresh") $rootScope.$broadcast("shortcut:refresh-torrents");
             if (command === "search") $timeout(() => document.querySelector<HTMLInputElement>("input[search]")?.focus());
         };
-        $scope.runFirstCommand = () => {
-            const command = document.querySelector<HTMLButtonElement>(".deck-command-list [data-command]")?.dataset.command;
-            if (command) $scope.runCommand(command);
+        $scope.navigatePalette = (event: KeyboardEvent) => {
+            const buttons = Array.from(document.querySelectorAll<HTMLButtonElement>(".deck-command-list button"));
+            const index = buttons.indexOf(event.target as HTMLButtonElement);
+            if (event.key === "Enter" && index === -1) {
+                event.preventDefault();
+                buttons[0]?.click();
+            } else if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+                event.preventDefault();
+                const next = index + (event.key === "ArrowDown" ? 1 : -1);
+                if (next < 0) document.querySelector<HTMLInputElement>("#command-palette-search")?.focus();
+                else buttons[Math.min(next, buttons.length - 1)]?.focus();
+            }
         };
 
         $rootScope.$on("ready", () => {
@@ -287,11 +321,26 @@ export class AppShellController {
             page = PAGE_WELCOME;
         };
 
+        // Preferences can repoint an existing profile while an OS launch event is queued.
+        $scope.$on("wipe:torrents", (_event, replacement?: any) => {
+            if (!replacement) return;
+            activeConnectionId++;
+            pendingMagnets.length = 0;
+            pendingTorrentFiles.length = 0;
+            ($rootScope as any).$activeServer = replacement;
+        });
+
         const connectToServer = (server: any, notifyOnConnect = false) => {
+            const previousServer = ($rootScope as any).$activeServer;
+            if (previousServer && previousServer.id !== server.id) {
+                pendingMagnets.length = 0;
+                pendingTorrentFiles.length = 0;
+            }
             const connectionId = ++activeConnectionId;
             const isCurrentConnection = () => connectionId === activeConnectionId;
 
             pageLoading();
+            $scope.closePalette();
             $scope.$broadcast("stop:torrents");
             $scope.$broadcast("wipe:torrents");
             ($rootScope as any).$activeServer = server;
@@ -350,17 +399,24 @@ export class AppShellController {
             connectToServer(server, notifyOnConnect);
         });
 
+        function loadSettingsOnEntry() {
+            if (page === PAGE_SETTINGS) return;
+            const focused = document.activeElement;
+            settingsReturnFocus = page === PAGE_TORRENTS && focused instanceof HTMLElement && focused.closest("#page-torrents") ? focused : null;
+            $scope.$broadcast("setting:load");
+        }
+
         $scope.$on("show:settings", () => {
             if (page === PAGE_WELCOME || page === PAGE_SERVERS) {
                 return;
             }
-            $scope.$broadcast("setting:load");
+            loadSettingsOnEntry();
             page = PAGE_SETTINGS;
             $scope.$applyAsync();
         });
 
         $scope.$on("show:theme-picker", () => {
-            $scope.$broadcast("setting:load");
+            loadSettingsOnEntry();
             $scope.$broadcast("setting:theme-picker");
             page = PAGE_SETTINGS;
             $timeout(() => {
@@ -385,7 +441,14 @@ export class AppShellController {
         });
 
         $scope.$on("show:torrents", () => {
+            const returnTo = page === PAGE_SETTINGS ? settingsReturnFocus : null;
+            settingsReturnFocus = null;
             pageTorrents();
+            drainPendingLaunchPayloads();
+            if (returnTo) $timeout(() => {
+                if (page === PAGE_TORRENTS) (returnTo.isConnected && returnTo.getClientRects().length
+                    ? returnTo : document.getElementById("torrentTable"))?.focus({ preventScroll: true });
+            });
             // Settings saves show a loading overlay while applying changes.
             // A save does not necessarily change the torrent rows, so the
             // repeat-render callback may never run to dismiss that overlay.

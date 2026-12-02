@@ -73,9 +73,9 @@ export class TorrentUploadFileSelectionController {
     }
 
     private updateVisibleFiles() {
-        const terms = this.query.toLowerCase().trim().split(/\s+/).filter(Boolean)
+        const terms = this.query.normalize("NFC").toLowerCase().trim().split(/\s+/).filter(Boolean)
         this.matchingFiles = terms.length ? this.fileNodes.filter(node => {
-            const path = node.path.toLowerCase()
+            const path = node.path.normalize("NFC").toLowerCase()
             return terms.every(term => path.includes(term))
         }) : this.fileNodes
         this.selectedMatches = this.matchingFiles.filter(node => node.selected).length

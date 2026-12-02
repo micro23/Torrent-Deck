@@ -7,6 +7,7 @@ import type {
     BittorrentTorrentPeer,
     BittorrentTorrentDetailsTracker,
     ResolvedTorrentClientFeatures,
+    SpeedRecording,
     TorrentClientFeatures,
     TorrentSpeedLimitOptions,
     TorrentUploadOptions,
@@ -71,6 +72,7 @@ const DEFAULT_UPLOAD_OPTIONS: ResolvedTorrentClientFeatures["uploadOptions"] = O
 
 const DEFAULT_FEATURES: ResolvedTorrentClientFeatures = Object.freeze({
     magnetLinks: false,
+    requiresV1Magnet: false,
     labels: false,
     fileSelection: false,
     filePriorities: Object.freeze([]),
@@ -220,6 +222,8 @@ export abstract class TorrentClient<T extends Torrent = Torrent> {
     private resolvedFeatures = DEFAULT_FEATURES
     private clientVersion = ""
 
+    getSpeedHistory?(minutes: number): Promise<SpeedRecording | null>
+
     public get features(): ResolvedTorrentClientFeatures {
         return this.resolvedFeatures
     }
@@ -358,6 +362,9 @@ export abstract class TorrentClient<T extends Torrent = Torrent> {
      * - when {@link features.setLocation} is true but the client did not override this method:
      *   Error("Set location not implemented for this client")
      */
+    setTransferOption?(torrent: T, field: string, value: boolean): Promise<void>
+    checkLocation?(torrents: T[], location: string): Promise<void>
+
     async setLocation(_torrents: T[], _location: string): Promise<void> {
         if (!this.features.setLocation) {
             throw new Error("Set location not supported for this client")

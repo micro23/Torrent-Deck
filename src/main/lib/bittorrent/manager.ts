@@ -16,6 +16,7 @@ import type {
     BittorrentTorrentDetailsTracker,
     BittorrentUploadTorrentRequest,
 } from "@shared/ipc-contract"
+import { IPC_CHANNELS } from "@shared/ipc"
 import logger from "../logger"
 import * as settings from "../settings"
 import { readFileVersion, sameFileVersion } from "../torrent-source-file"
@@ -162,6 +163,15 @@ class BittorrentManager {
         }
     }
 
+    async inspectTorrentFile(sender: WebContents, data: Uint8Array) {
+        return this.sessions.get(sender.id)?.inspectTorrentFile?.(data)
+    }
+
+    async getSpeedHistory(sender: WebContents, minutes: number) {
+        const session = await this.getSession(sender)
+        return session.getSpeedHistory?.(minutes) ?? null
+    }
+
     async getSnapshot(sender: WebContents, fullUpdate?: boolean) {
         const session = await this.getSession(sender)
         return session.getSnapshot(fullUpdate)
@@ -169,7 +179,8 @@ class BittorrentManager {
 
     async addTorrentUrl(sender: WebContents, request: BittorrentAddTorrentUrlRequest) {
         const session = await this.getSession(sender)
-        return session.addTorrentUrl(request.uri, request.options)
+        const notice = await session.addTorrentUrl(request.uri, request.options)
+        if (notice && !sender.isDestroyed()) sender.send(IPC_CHANNELS.notifications.push, notice)
     }
 
     async uploadTorrent(sender: WebContents, request: BittorrentUploadTorrentRequest) {
@@ -177,7 +188,8 @@ class BittorrentManager {
         const source = settings.getAllSettings().autoRemoveTorrents === true && this.canAutoRemoveUploadedTorrent(request)
             ? await fs.promises.lstat(request.sourcePath).catch(() => undefined)
             : undefined
-        await session.uploadTorrent(request.data, request.filename, request.options)
+        const notice = await session.uploadTorrent(request.data, request.filename, request.options)
+        if (notice && !sender.isDestroyed()) sender.send(IPC_CHANNELS.notifications.push, notice)
 
         if (!source?.isFile() || source.size !== request.data.byteLength || settings.getAllSettings().autoRemoveTorrents !== true) {
             return

@@ -52,6 +52,7 @@
             <button
                 type="button"
                 class="deck-theme-preview"
+                ng-keydown="ctl.navigateGallery($event)"
                 ng-repeat="theme in ctl.categoryThemes(category) track by theme.basename"
                 ng-class="{'is-selected': ctl.settings.ui.theme === theme.basename}"
                 ng-click="ctl.chooseTheme(theme)"

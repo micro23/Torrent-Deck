@@ -97,11 +97,7 @@ export async function serializeTorrentFile(filePath: string, askUploadOptions: b
         sourcePath: filePath,
         askUploadOptions: !!askUploadOptions,
     }
-    try {
-        torrent.metadata = parse({ data: torrentData })
-    } catch {
-        // Preview parsing must not prevent the server from accepting newer torrent formats.
-    }
+    // The connected client inspects files when they reach its upload queue.
     return torrent
 }
 

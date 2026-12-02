@@ -17,6 +17,7 @@
                     id="torrent-speed-limit-download"
                     data-role="torrent-speed-limit-download"
                     type="number"
+                    ng-disabled="ctl.scope.loading"
                     min="0"
                     placeholder="Leave unchanged"
                     ng-model="ctl.scope.downloadSpeedLimit">
@@ -27,11 +28,12 @@
                     id="torrent-speed-limit-upload"
                     data-role="torrent-speed-limit-upload"
                     type="number"
+                    ng-disabled="ctl.scope.loading"
                     min="0"
                     placeholder="Leave unchanged"
                     ng-model="ctl.scope.uploadSpeedLimit">
             </div>
-            <div class="ui negative message" ng-if="ctl.scope.error">
+            <div role="alert" class="ui negative message" ng-if="ctl.scope.error">
                 <p>{{ ctl.scope.error }}</p>
             </div>
         </form>

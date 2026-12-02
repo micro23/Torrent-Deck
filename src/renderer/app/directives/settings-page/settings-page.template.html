@@ -1,33 +1,17 @@
 <div id="page-settings" class="wrapper">
     <div class="ui stretched segment">
-        <div class="settings sidebar">
-            <ul class="nav">
-                <li data-role="settings-tab-general" ng-class="activeOn('general')" ng-click="gotoPage('general')">
-                    <i class="large settings icon"></i>
-                    General Settings
-                </li>
-                <li data-role="settings-tab-connection" ng-class="activeOn('connection')" ng-click="gotoPage('connection')">
-                    <i class="large sitemap icon"></i>
-                    Connection
-                </li>
-                <li data-role="settings-tab-layout" ng-class="activeOn('layout')" ng-click="gotoPage('layout')">
-                    <i class="large list layout icon"></i>
-                    Layout
-                </li>
-                <li data-role="settings-tab-servers" ng-class="activeOn('servers')" ng-click="gotoPage('servers')">
-                    <i class="large server icon"></i>
-                    Servers
-                </li>
-                <li data-role="settings-tab-advanced" ng-class="activeOn('advanced')" ng-click="gotoPage('advanced')">
-                    <i class="large lab icon"></i>
-                    Advanced
-                </li>
-                <li data-role="settings-tab-about" ng-class="activeOn('about')" ng-click="gotoPage('about')">
-                    <i class="large at icon"></i>
-                    About
-                </li>
-            </ul>
-        </div>
+        <nav class="settings sidebar" aria-label="Preferences sections">
+            <select class="settings-category-picker" aria-label="Preferences section" ng-model="page">
+                <option ng-repeat="section in settingsSections" value="{{section.id}}">{{section.label}}</option>
+            </select>
+            <div class="nav" ng-keydown="navigateSections($event)">
+                <button type="button" ng-repeat="section in settingsSections track by section.id"
+                        data-role="settings-tab-{{section.id}}" ng-class="activeOn(section.id)"
+                        ng-attr-aria-current="{{page === section.id ? 'page' : undefined}}" ng-click="gotoPage(section.id)">
+                    <i class="large {{section.icon}} icon" aria-hidden="true"></i>{{section.label}}
+                </button>
+            </div>
+        </nav>
         <div class="container">
             <div class="content">
               <div class="ui negative message" role="alert" ng-if="settingsError">{{ settingsError }}</div>
@@ -50,7 +34,7 @@
                 </div>
 
                 <div ng-switch-when="layout" id="page-settings-layout">
-                    <settings-layout server="server" sort-options="layoutSortOptions"></settings-layout>
+                    <settings-layout draft="layoutDraft" server="server" sort-options="layoutSortOptions"></settings-layout>
                 </div>
 
                 <div ng-switch-when="servers" id="page-settings-servers">
@@ -80,11 +64,13 @@
               </fieldset>
             </div>
             <div class="actions footer">
-                <a class="ui deny right labeled icon button" ng-click="close()">
+                <button type="button" ng-if="confirmDiscard" class="ui button" data-role="keep-editing" ng-click="keepEditing()">Keep editing</button>
+                <button type="button" ng-if="confirmDiscard" class="ui negative button" ng-click="close()">Discard changes</button>
+                <button type="button" ng-if="!confirmDiscard" class="ui deny right labeled icon button" ng-disabled="saving" ng-click="cancel()">
                     Cancel
                     <i class="cancel icon"></i>
-                </a>
-                <button type="button" class="ui positive right labeled icon button" ng-disabled="!settingsReady || saving" ng-click="save()">
+                </button>
+                <button type="button" ng-if="!confirmDiscard" class="ui positive right labeled icon button" ng-disabled="!settingsReady || saving" ng-click="save()">
                     Save
                     <i class="checkmark icon"></i>
                 </button>
