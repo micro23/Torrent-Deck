@@ -37,6 +37,7 @@ describe("native Deluge file workflow", function () {
         case "web.connect": result = ["core.add_torrent_magnet", "core.add_torrent_file", "core.move_storage"]; break
         case "web.get_host_status": result = ["local", "Connected", "2.2.0"]; break
         case "core.get_enabled_plugins": result = ["Label"]; break
+        case "core.get_libtorrent_version": result = "2.0.0"; break
         case "label.get_labels": result = []; break
         case "core.get_config_values": result = { download_location: directory }; break
         case "core.get_free_space": result = 1024 ** 4; break
