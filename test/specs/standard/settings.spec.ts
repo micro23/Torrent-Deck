@@ -221,7 +221,7 @@ describe("settings", function () {
     await this.app.setGeneralToggle(setting, !initial)
     await browser.keys(["Control", "k"])
     await $("#command-palette-search").setValue("preferences layout")
-    await $(".deck-command-list button*=Layout").click()
+    await $(".deck-command-list").$("button*=Layout").click()
     await $("#page-settings-layout").waitForDisplayed()
     await this.app.settingsGotoTab("general")
     assert.equal(await this.app.getGeneralToggleState(setting), !initial)
