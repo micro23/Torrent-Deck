@@ -39,6 +39,11 @@ describe("native Deluge file workflow", function () {
         case "core.get_enabled_plugins": result = ["Label"]; break
         case "core.get_libtorrent_version": result = "2.0.0"; break
         case "label.get_labels": result = []; break
+        case "label.add": result = true; break
+        case "label.set_torrent":
+          if (torrents[rpc.params[0]]) torrents[rpc.params[0]].label = rpc.params[1]
+          result = true
+          break
         case "core.get_config_values": result = { download_location: directory }; break
         case "core.get_free_space": result = 1024 ** 4; break
         case "web.update_ui": {
