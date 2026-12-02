@@ -198,14 +198,6 @@ describe("native Deluge file workflow", function () {
           }
         }
         const paused = input === "modifier drop"
-        if (input === "file picker") {
-          const modal = $("#uploadTorrentModal")
-          const alert = modal.$("[role=alert]")
-          console.info("Native large-file preview diagnostic", JSON.stringify({
-            alert: await alert.isExisting() ? await alert.getText() : null,
-            submitEnabled: await modal.$("button[type=submit]").isEnabled(),
-          }))
-        }
         if (!isDrop || paused) {
           await this.app.uploadTorrentModalSubmit({ start: !paused })
           assert.isTrue(await torrent.isExisting(), "torrent must be visible when the dialog closes")

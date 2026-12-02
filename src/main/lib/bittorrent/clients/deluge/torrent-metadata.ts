@@ -255,7 +255,7 @@ export function inspectTorrentFile(data: Uint8Array, getVersion: () => Promise<s
   if (data.byteLength < 256 * 1024) return inspectDelugeTorrent(data, getVersion)
   const directory = path.basename(appDirectory) === "app.asar" ? appDirectory + ".unpacked" : appDirectory
   return new Promise((resolve, reject) => {
-    const worker = new Worker(path.join(directory, "torrent-inspection-worker.js"), { workerData: data })
+    const worker = new Worker(path.join(directory, "torrent-inspection-worker.cjs"), { workerData: data })
     worker.on("message", async message => {
       if (message.needsVersion) {
         try { worker.postMessage({ version: await getVersion() }) }

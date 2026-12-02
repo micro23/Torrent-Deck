@@ -234,7 +234,7 @@ function makeNodeConfig({ name, entry, target, tsConfig }) {
     entry,
     output: {
       path: outDir,
-      filename: '[name].js',
+      filename: ({ chunk }) => chunk?.name === 'torrent-inspection-worker' ? '[name].cjs' : '[name].js',
       libraryTarget: 'commonjs2',
     },
     target,
