@@ -687,7 +687,7 @@ html[data-theme="independence"] body .title-bar-menu-trigger { color:var(--text)
 html[data-theme="independence"] body #page-torrents .torrent.sidebar .nav > li { color:#efe7d5 !important; background:transparent !important; }
 html[data-theme="independence"] body #page-torrents .torrent.sidebar .nav > li.active,
 html[data-theme="independence"] body #page-torrents .torrent.sidebar .nav > li:hover { background:#223c50 !important; border-color:#b4a07a !important; }
-html[data-theme="independence"] body #page-torrents .torrent.sidebar .torrent.sort.label,
+html[data-theme="independence"] body #page-torrents .torrent.sidebar .nav-item .torrent.sort.label,
 html[data-theme="independence"] body #page-torrents .torrent.sidebar .torrent-sidebar-footer .terminal-preferences { color:#efe7d5 !important; }
 /* Native geometry for the five additional core theme refinements. */
 html[data-theme]:is([data-theme="dark"],[data-theme="light"],[data-theme="ocean"],[data-theme="forest"],[data-theme="sunset"]) body #page-torrents .deck-overview { padding:62px 12px 9px !important; }
@@ -815,28 +815,6 @@ html[data-theme][data-theme] body #page-torrents #torrentTable .torrent-name-con
 html[data-theme][data-theme] body #page-torrents #torrentTable .terminal-name-cell > :not(.torrent-name-content) {
     flex-shrink: 0;
     margin-inline: 0;
-}
-
-// Leave more room for values when the sidebar or content zoom narrows the table.
-html[data-theme][data-theme] body #page-torrents #torrentTable.fit-columns {
-    thead th {
-        padding-inline: 4px 13px !important;
-        line-height: 1.2;
-    }
-    thead th[data-col='decodedName'] {
-        text-align: left !important;
-        padding-left: 8px !important;
-    }
-    tbody td {
-        padding-inline: 4px !important;
-        line-height: 1.3;
-    }
-    &.fit-columns-tight thead th { padding-inline: 2px 9px !important; }
-    &.fit-columns-tight tbody td { padding-inline: 2px !important; }
-    &.compact tbody td {
-        height: 26px !important;
-        padding-block: 2px !important;
-    }
 }
 
 /* The desktop details tabs use Semantic UI items in place of the WebUI buttons. */

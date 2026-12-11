@@ -352,6 +352,15 @@ describe("native Deluge file workflow", function () {
       await browser.waitUntil(async () => Number(await $(rows).getAttribute("aria-rowindex")) > 50)
       assert.isBelow(await $$(rows).length, 100)
 
+      await page.setViewport({ width: 820, height: 650 })
+      await page.waitForSelector("#torrentTable.is-sticky.banded-columns")
+      await page.waitForFunction(() => {
+        const header = document.querySelector("#torrentTable thead")!.getBoundingClientRect()
+        const pane = document.querySelector("#page-torrents .main-content")!.getBoundingClientRect()
+        const row = document.querySelector("#torrentTable tr[data-id]")!
+        return Number(row.getAttribute("aria-rowindex")) > 50 &&
+          Math.abs(header.top - pane.top) <= 2 && header.bottom < pane.bottom
+      })
       await search.setValue("zebra manifest archive-source.test")
       await eventually(() => $(".library-results [role='status']").getText()).equals(`Showing 1 of ${count} torrents`)
       await $(`${rows}[data-id='${hashes[count - 1]}']`).waitForDisplayed()
@@ -365,6 +374,7 @@ describe("native Deluge file workflow", function () {
       await eventually(() => $(`${rows}[aria-current='true']`).getAttribute("aria-rowindex")).equals("2")
       assert.isBelow(await $$(rows).length, 100)
     } finally {
+      await page.setViewport({ width: 1600, height: 900 })
       for (const hash of hashes) delete torrents[hash]
     }
   })

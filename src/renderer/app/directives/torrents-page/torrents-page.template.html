@@ -211,6 +211,13 @@
                                     ng-click="toggleResultSelection($event)">
                                 <span class="library-heading-full">{{::col.name}}</span>
                                 <span class="library-heading-short" aria-hidden="true">{{::(compactColumnLabels[col.attribute] || col.name)}}</span>
+                                <button ng-if="col.attribute === 'decodedName'" type="button" class="library-columns"
+                                    aria-label="Choose torrent columns" title="Choose torrent columns"
+                                    ng-click="$event.stopPropagation(); $emit('show:settings', 'layout')">
+                                    <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+                                        <rect x="2" y="3" width="16" height="14" rx="2"/><path d="M8 3v14m5-14v14"/>
+                                    </svg>
+                                </button>
                             </th>
                         </tr>
                     </thead>

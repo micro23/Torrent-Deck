@@ -44,7 +44,10 @@ describe("WebUI dashboard alignment", function () {
 
   it("keeps search and torrent rows reachable across the core themes in a compact window", async function () {
     this.timeout(90_000)
-    const file = await createTorrentFile(getTestFixture().tracker, { fileSize: 1000 })
+    const file = await createTorrentFile(getTestFixture().tracker, {
+      fileSize: 1000,
+      torrentName: "A long transfer name that wraps across several lines in the compact library with all the default columns enabled",
+    })
     const torrent = await this.app.uploadTorrent({ filename: file })
     await torrent.waitForExist()
     const puppeteer = await browser.getPuppeteer()
@@ -62,6 +65,33 @@ describe("WebUI dashboard alignment", function () {
         const library = await visibleBounds("#page-torrents .main-content")
         const header = await visibleBounds("#torrentTable thead")
         assert.isAbove(Math.min(library.y + library.height, 490), header.y + header.height, theme)
+        await page.waitForSelector("#torrentTable.banded-columns tbody tr[data-id]")
+        const layout = await page.evaluate(() => {
+          const table = document.querySelector<HTMLTableElement>("#torrentTable")!
+          const row = table.querySelector<HTMLTableRowElement>("tr[data-id]")!
+          const name = row.querySelector<HTMLElement>(".torrent-name-content")!
+          const headers = Array.from(table.tHead!.rows[0].cells)
+          const aligned = headers.every((heading, index) => {
+            const cell = row.cells[index]
+            const a = heading.getBoundingClientRect()
+            const b = cell.getBoundingClientRect()
+            return cell.dataset.col === heading.dataset.col && a.width > 0 &&
+              Math.abs(a.left - b.left) <= 1 && Math.abs(a.right - b.right) <= 1
+          })
+          return {
+            aligned,
+            title: name.title,
+            text: name.textContent,
+            lines: name.offsetHeight / parseFloat(getComputedStyle(name).lineHeight),
+            rows: new Set(headers.map(heading => Math.round(heading.getBoundingClientRect().top))).size,
+            overflow: table.parentElement!.scrollWidth - table.parentElement!.clientWidth,
+          }
+        })
+        assert.isTrue(layout.aligned, `${theme} headers align with all enabled fields`)
+        assert.isAtLeast(layout.rows, 2, theme)
+        assert.isAtMost(layout.overflow, 1, theme)
+        assert.isAtMost(layout.lines, 3.1, theme)
+        assert.equal(layout.title, layout.text, theme)
         const details = await torrent.openDetailsPanel()
         await browser.keys("Escape")
         await details.waitForDisplayed({ reverse: true })

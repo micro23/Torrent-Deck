@@ -51,6 +51,7 @@ export class LibraryWindowDirective implements IDirective {
         let zoom = 1;
         let layoutChanged = true;
         let origin = 0;
+        let pinnedHeight = 0;
         let frame = 0;
         let end = 0;
         let destroyed = false;
@@ -89,15 +90,25 @@ export class LibraryWindowDirective implements IDirective {
             const nextZoom = bounds.width / viewport.offsetWidth;
             const nextWidth = table.clientWidth;
             const top = viewport.scrollTop;
-            const previousOrigin = origin;
+            const previousStart = origin - pinnedHeight;
             origin = (body.getBoundingClientRect().top - bounds.top) / nextZoom + top - viewport.clientTop;
+            const headerHeight = table.tHead?.getBoundingClientRect().height || 0;
+            // With many optional fields and high zoom the header itself can
+            // fill the pane. Let it scroll away if a row would be unreachable.
+            const crowded = headerHeight / nextZoom > viewport.clientHeight - 64;
+            table.classList.toggle("header-crowded", crowded);
+            const nextPinnedHeight = !crowded && table.classList.contains("is-sticky") ? headerHeight / nextZoom : 0;
             const virtual = items.length > VIRTUAL_THRESHOLD;
             if (virtual) {
-                // Theme changes can move the table and change row heights in the same frame.
-                const anchorOrigin = layoutChanged && width ? previousOrigin : origin;
+                // Anchor the first visible transfer below the entire header.
+                // Switching between one and several heading lines changes both
+                // the table origin and the heights of rows outside the window.
+                const resized = layoutChanged || nextWidth !== width || Math.abs(nextZoom - zoom) > .001
+                    || Math.abs(nextPinnedHeight - pinnedHeight) > .5;
+                const visibleStart = origin - nextPinnedHeight;
+                const anchorOrigin = resized && width ? previousStart : visibleStart;
                 const anchor = Math.min(items.length, rowAt(offsets, Math.max(0, top - anchorOrigin)));
                 const anchorOffset = offsets[anchor];
-                const resized = layoutChanged || nextWidth !== width || Math.abs(nextZoom - zoom) > .001;
                 layoutChanged = false;
                 if (resized) {
                     measured.clear();
@@ -124,26 +135,23 @@ export class LibraryWindowDirective implements IDirective {
                 if (changed) {
                     buildOffsets();
                     if (top > anchorOrigin && reveal === undefined) {
-                        viewport.scrollTop = top + origin - anchorOrigin + offsets[anchor] - anchorOffset;
+                        viewport.scrollTop = top + visibleStart - anchorOrigin + offsets[anchor] - anchorOffset;
                     }
                 }
             }
             width = nextWidth;
             zoom = nextZoom;
+            pinnedHeight = nextPinnedHeight;
 
             if (reveal !== undefined && reveal < items.length) {
                 const index = reveal;
                 reveal = undefined;
-                const headerHeight = table.classList.contains("is-sticky")
-                    ? (table.tHead?.getBoundingClientRect().height || 0) / zoom : 0;
-                if (virtual) {
-                    const top = origin + offsets[index];
-                    const bottom = origin + offsets[index + 1];
-                    if (top < viewport.scrollTop + headerHeight) viewport.scrollTop = top - headerHeight;
-                    else if (bottom > viewport.scrollTop + viewport.clientHeight) viewport.scrollTop = bottom - viewport.clientHeight;
-                } else {
-                    table.querySelector<HTMLElement>(`tbody tr[data-id="${CSS.escape(keys[index])}"]`)
-                        ?.scrollIntoView({ block: "nearest" });
+                const rect = virtual ? undefined : body.rows[index]?.getBoundingClientRect();
+                if (virtual || rect) {
+                    const start = rect ? (rect.top - bounds.top) / zoom + top - viewport.clientTop : origin + offsets[index];
+                    const end = rect ? start + rect.height / zoom : origin + offsets[index + 1];
+                    if (start < viewport.scrollTop + pinnedHeight) viewport.scrollTop = start - pinnedHeight;
+                    else if (end > viewport.scrollTop + viewport.clientHeight) viewport.scrollTop = end - viewport.clientHeight;
                 }
             }
             reveal = undefined;

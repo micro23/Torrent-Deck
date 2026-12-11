@@ -90,8 +90,7 @@ export class AppShellController {
         };
         $scope.openPaletteSection = (id: string) => {
             $scope.closePalette();
-            $scope.$emit("show:settings");
-            $scope.$broadcast("settings:page", id);
+            $scope.$emit("show:settings", id);
         };
 
         const shortcutKeyDown = (event: KeyboardEvent) => {
@@ -406,11 +405,12 @@ export class AppShellController {
             $scope.$broadcast("setting:load");
         }
 
-        $scope.$on("show:settings", () => {
+        $scope.$on("show:settings", (_event: unknown, section?: string) => {
             if (page === PAGE_WELCOME || page === PAGE_SERVERS) {
                 return;
             }
             loadSettingsOnEntry();
+            if (section) $scope.$broadcast("settings:page", section);
             page = PAGE_SETTINGS;
             $scope.$applyAsync();
         });

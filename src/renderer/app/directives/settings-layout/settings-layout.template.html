@@ -5,7 +5,7 @@
     <button type="button" class="ui button" ng-if="ctl.canUndo()" ng-click="ctl.undoReset()">Undo reset</button>
 </div>
 
-<table class="ui very basic table">
+<table class="ui very basic unstackable table">
     <thead>
         <tr>
             <th class="two wide">Order</th>
@@ -15,7 +15,7 @@
     </thead>
     <tbody ui-sortable="ctl.sortOptions" ng-model="ctl.server.columns">
         <tr ng-repeat="col in ctl.server.columns track by col.attribute">
-            <td style="min-width: 12em">
+            <td>
                 <button type="button" class="ui basic compact icon button sort handle"
                     ng-attr-aria-label="Move {{col.name}} column with the up and down arrow keys"
                     title="Drag or use the arrow keys to move this column"
@@ -23,12 +23,12 @@
                     <i class="sort icon" aria-hidden="true"></i>
                 </button>
             </td>
-            <td style="min-width: 12em">
+            <td>
                 <div class="ui checkbox">
                     <input type="checkbox" ng-model="col.enabled" ng-attr-aria-label="Show {{col.name}} column"><label></label>
                 </div>
             </td>
-            <td style="width: 100%">{{col.name}}</td>
+            <td>{{col.name}}</td>
         </tr>
     </tbody>
 </table>
