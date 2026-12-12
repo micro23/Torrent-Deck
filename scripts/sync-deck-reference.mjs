@@ -85,6 +85,9 @@ for (const name of files) {
       }
       if (!rule.nodes.length) { rule.remove(); return; }
     }
+    // The WebUI reserves a floating last column for row actions. The last
+    // desktop heading is a normal field and can sit midway across a grid.
+    if (rule.selector.endsWith('.main-content table th:last-child')) rule.remove();
     // Percentage layout is a deliberate Electorrent preference: beneath the meter.
     if (name === 'darkhand' && /\.deck-progress\s*>\s*span/.test(rule.selector)) rule.remove();
     // Special SVG progress artwork is already ported with live fill/clipping.

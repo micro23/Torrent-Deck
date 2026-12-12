@@ -1,4 +1,4 @@
-import { fitColumnWidths, resizeFittedColumn } from '@renderer/app/lib/fit-column-widths'
+import { type ColumnSize, fitColumnTracks, libraryColumnTracks, resizeFittedColumn } from '@renderer/app/lib/fit-column-widths'
 import type { IAugmentedJQuery, IDirective, IDirectiveFactory, IScope } from 'angular'
 
 interface ResizeController {
@@ -7,31 +7,13 @@ interface ResizeController {
 }
 
 interface ColumnLayout {
-    columns: HTMLTableCellElement[]
+    positions: number[]
     widths: number[]
     floors: number[]
     fixed: boolean[]
 }
 
-// Default proportions and readable minimums for the main library. Details use
-// their own sizes because their text, number, and action columns differ.
-const librarySizes: Record<string, [preferred: number, minimum: number]> = {
-    decodedName: [300, 110],
-    statusMessage: [108, 108],
-    size: [78, 58],
-    percent: [110, 68],
-    downloadSpeed: [108, 78],
-    uploadSpeed: [96, 70],
-    uploaded: [92, 65],
-    eta: [72, 51],
-    ratio: [63, 46],
-    peersConnected: [72, 52],
-    seedsConnected: [72, 52],
-    seedingTime: [87, 64],
-    dateAdded: [120, 78],
-    dateCompleted: [136, 86],
-}
-const detailSizes: Record<string, [preferred: number, minimum: number]> = {
+const detailSizes: Record<string, ColumnSize> = {
     name: [270, 90], path: [250, 90], url: [300, 110], message: [140, 60],
     ip: [158, 80], client: [140, 65], torrentDetailsTrackersActions: [105, 54],
 }
@@ -43,7 +25,7 @@ function tableScale(table: HTMLTableElement) {
 function contentWidth(table: HTMLTableElement, column: HTMLTableCellElement) {
     const probe = table.cloneNode(false) as HTMLTableElement
     probe.removeAttribute('id')
-    probe.classList.remove('fit-columns')
+    probe.classList.remove('fit-columns', 'banded-columns', 'compact-name')
     probe.style.cssText = 'position:fixed;left:-100000px;top:0;visibility:hidden;width:max-content;min-width:0;max-width:none;table-layout:auto;pointer-events:none'
     probe.style.setProperty('width', 'max-content', 'important')
     probe.style.setProperty('min-width', '0', 'important')
@@ -86,7 +68,6 @@ export class TableAutoFitDirective implements IDirective {
         const table = element[0] as HTMLTableElement
         table.classList.add('fit-columns')
         const isLibrary = table.id === 'torrentTable'
-        const sizeHints = isLibrary ? librarySizes : detailSizes
         let frame = 0
         let layout: ColumnLayout | undefined
         let dragging: { handle: HTMLElement, index: number, start: number, scale: number, layout: ColumnLayout } | undefined
@@ -114,17 +95,21 @@ export class TableAutoFitDirective implements IDirective {
                 return
             }
             const keys = columns.map(getColumnKey)
-            const hints = keys.map(key => {
-                // Keep filenames readable when many enabled columns share a
-                // narrow pane. The Name cell also contains row controls.
-                if (isLibrary && key === 'decodedName' && available < 640) return [300, 170]
-                return sizeHints[key] || [80, 48]
-            })
-            const nextSignature = storageKey() + keys.join('|')
+            const { bands, positions, hints } = isLibrary ? libraryColumnTracks(keys, available) : {
+                bands: 1,
+                positions: keys.map((_, index) => index),
+                hints: keys.map((key): ColumnSize => detailSizes[key] || [80, 48]),
+            }
+            // A shared divider has a different meaning from either individual
+            // field. Keep its preferences separate from the original wide view.
+            const nextSignature = storageKey() + keys.join('|') + (bands > 1 ? `/tracks:${hints.length}` : '')
             if (signature !== nextSignature) {
+                dragging?.handle.classList.remove('rz-handle-active')
+                dragging = undefined
                 signature = nextSignature
                 try { preferred = JSON.parse(localStorage.getItem(signature) || '[]') } catch { preferred = undefined }
-                if (!Array.isArray(preferred) || preferred.length !== columns.length || preferred.some(width => !Number.isSafeInteger(Math.round(width)) || typeof width !== 'number' || width <= 0)) {
+                if (!Array.isArray(preferred) || preferred.length !== hints.length ||
+                    preferred.some(width => typeof width !== 'number' || width <= 0 || !Number.isSafeInteger(Math.round(width)))) {
                     preferred = undefined
                 }
             }
@@ -132,28 +117,16 @@ export class TableAutoFitDirective implements IDirective {
             table.style.setProperty('min-width', '0', 'important')
             // Detail tables use a dedicated checkbox column. The library
             // embeds its select-all control in the resizable name column.
-            const fixed = columns.map(column => !isLibrary && !!column.querySelector('input[type="checkbox"]'))
-            const fixedWidth = Math.min(30, available / columns.length)
-            const budget = available - fixed.filter(Boolean).length * fixedWidth
-            const minimum = hints.flatMap(([_width, floor], index) => fixed[index] ? [] : [floor])
-            const minimumTotal = minimum.reduce((sum, width) => sum + width, 0)
-            // When the pane is crowded, keep a small amount of width adjustable
-            // instead of pinning every divider at a compressed minimum.
-            const resizeRoom = Math.min(32, budget * .08)
-            const floorScale = Math.min(1, (budget - resizeRoom) / (minimumTotal || 1))
-            const scaledMinimum = minimum.map(floor => floor * floorScale)
-            // Share some room across the default columns. Left to the usual
-            // weights, the Name column would take it all in a crowded pane.
-            const defaultAllowance = !preferred && floorScale < 1 ? resizeRoom / (2 * minimum.length) : 0
-            const allocationMinimum = scaledMinimum.map(floor => floor + defaultAllowance)
-            const weights = preferred ?? hints.map(([width]) => width)
-            const flexible = fitColumnWidths(weights.filter((_width, index) => !fixed[index]), budget, allocationMinimum)
-            let flexibleIndex = 0
-            const widths = columns.map((_column, index) => fixed[index] ? fixedWidth : flexible[flexibleIndex++])
-            const floors = hints.map(([_width, floor], index) => fixed[index] ? fixedWidth : floor * floorScale)
-            layout = { columns, widths, floors, fixed }
-            table.classList.toggle('fit-columns-tight', floorScale < .8)
-            if (isLibrary && widths.length > 1) {
+            const fixed = hints.map((_size, index) => !isLibrary && !!columns[index].querySelector('input[type="checkbox"]'))
+            const { widths, floors, tight } = fitColumnTracks(hints, fixed, available, preferred, bands)
+            layout = { positions, widths, floors, fixed }
+            table.classList.toggle('fit-columns-tight', tight)
+            if (isLibrary) {
+                const name = keys.indexOf('decodedName')
+                table.classList.toggle('compact-name', name >= 0 && widths[positions[name]] < 180)
+                table.classList.toggle('banded-columns', bands > 1)
+                table.style.setProperty('--table-bands', String(bands))
+                table.style.setProperty('--table-tracks', widths.map(width => `${width / available * 100}%`).join(' '))
                 let left = 0
                 const lines = widths.slice(0, -1).map((width, index) => {
                     left += width
@@ -161,16 +134,18 @@ export class TableAutoFitDirective implements IDirective {
                     const ink = index === 0 ? 'var(--book-margin)' : 'var(--book-rule)'
                     return `transparent calc(${edge} - 1px), ${ink} calc(${edge} - 1px) ${edge}, transparent ${edge}`
                 })
-                table.closest<HTMLElement>('.main-content')?.style.setProperty('--paper-column-lines', `linear-gradient(90deg, ${lines.join(', ')})`)
+                table.closest<HTMLElement>('.main-content')?.style.setProperty('--paper-column-lines',
+                    lines.length ? `linear-gradient(90deg, ${lines.join(', ')})` : 'none')
             }
-            columns.forEach((column, index) => {
-                column.style.setProperty('width', `${widths[index] / available * 100}%`, 'important')
+            columns.forEach((column, cell) => {
+                const index = positions[cell]
+                column.style.setProperty('width', bands > 1 ? 'auto' : `${widths[index] / available * 100}%`, 'important')
                 const handle = column.querySelector<HTMLElement>('.rz-handle')
                 if (!handle || fixed[index]) return
                 handle.tabIndex = 0
                 handle.setAttribute('role', 'separator')
                 handle.setAttribute('aria-orientation', 'vertical')
-                handle.setAttribute('aria-label', `Resize ${column.textContent?.trim() || keys[index]} column`)
+                handle.setAttribute('aria-label', `Resize ${column.getAttribute('aria-label') || column.textContent?.trim() || keys[cell]} column`)
                 handle.setAttribute('aria-valuenow', String(Math.round(widths[index])))
                 handle.setAttribute('aria-valuemin', String(Math.round(floors[index])))
                 handle.setAttribute('aria-valuemax', String(Math.round(available)))
@@ -191,7 +166,7 @@ export class TableAutoFitDirective implements IDirective {
             if (!handle || event.button !== 0) return
             fit()
             const header = handle.closest('th')
-            const index = header ? layout?.columns.indexOf(header) ?? -1 : -1
+            const index = header ? layout?.positions[header.cellIndex] ?? -1 : -1
             if (!layout || index < 0) return
             event.preventDefault()
             event.stopImmediatePropagation()
@@ -216,7 +191,7 @@ export class TableAutoFitDirective implements IDirective {
             const key = event instanceof KeyboardEvent ? event.key : 'Enter'
             if (!['Enter', 'ArrowLeft', 'ArrowRight'].includes(key)) return
             fit()
-            const index = layout?.columns.indexOf(header) ?? -1
+            const index = layout?.positions[header.cellIndex] ?? -1
             if (!layout || index < 0 || layout.fixed[index]) return
             event.preventDefault()
             event.stopImmediatePropagation()

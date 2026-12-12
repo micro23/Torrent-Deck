@@ -1,5 +1,12 @@
 # Changes since the Electorrent fork
 
+## 2.19.37 — readable transfer lists across all 38 themes
+
+- Keep enabled fields visible when the library narrows. The torrent name spans up to three lines beside rows of metrics. Hover for the full name or click it to open Details.
+- Open Layout from the columns button beside the Torrent heading. Drag a shared divider or use its arrow keys to resize both rows. Narrow layouts remember their own widths without changing the wide layout.
+- Fit more transfers on short displays. Keep live values, progress percentages, search controls, and sidebar counts legible across the regular, holiday, and sports themes.
+- Match Deluge Deck 1.0.118 and keep keyboard navigation and scrolling aligned with the full header in large libraries.
+
 ## 2.19.36 — Deluge WebUI updates for the desktop
 
 - Review v2 and hybrid torrent files, including colliding filenames and padding. Drop a magnet or torrent URL onto the library, or open the existing transfer when its hash matches.

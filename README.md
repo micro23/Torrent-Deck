@@ -48,7 +48,7 @@ See [CHANGELOG.md](CHANGELOG.md) for the changes from the original Electorrent t
 - Keep torrent details separate from selection: clicking a row opens its information, while checkboxes select torrents for actions.
 - Use the themed bottom action menu on every theme to start, pause, or remove selected torrents, individually or in bulk.
 - Choose between removing a torrent only or removing it with downloaded files when the client supports file deletion.
-- Configure table columns, resize them, and double-click a column divider to fit its contents.
+- Choose fields from the columns button beside the Torrent heading or in Preferences → Layout. In narrow panes, metrics wrap into rows under matching headers. Drag a divider or focus it and press the arrow keys to resize its fields together. Double-click to fit the contents. Wide and narrow layouts remember their widths separately.
 - Use native desktop notifications and configure certificate trust for self-signed HTTPS endpoints.
 - Choose from 38 bundled themes, including Darkhand, Terminal, Matrix, five redesigned core themes, and seasonal and sports styles. Theme assets and refreshed gallery previews are bundled locally.
 - Use the Darkhand dashboard’s live transfer statistics and history, and arrange statistics and torrent details to suit the window.

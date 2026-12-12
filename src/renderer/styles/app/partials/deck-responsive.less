@@ -93,7 +93,7 @@ html[data-theme="forest"][data-theme] body #page-torrents .forest-masthead {
     .forest-canopy-art { opacity: .3; }
 }
 
-html[data-theme="sunset"][data-theme][data-theme] body #page-torrents #torrentTable thead th {
+html[data-theme="sunset"][data-theme][data-theme] body #page-torrents #torrentTable :is(thead, th) {
     background: #623922 !important;
     color: #fff0d4 !important;
 }
@@ -124,12 +124,6 @@ html[data-theme="light"][data-theme] body #page-torrents .notebook-brand {
             .library-heading-short { display: inline; white-space: nowrap; }
             .library-heading-full { display: none; }
 
-            &.fit-columns thead th {
-                padding-inline: 2px 5px !important;
-                font-size: 10px !important;
-                letter-spacing: 0 !important;
-                white-space: nowrap !important;
-            }
         }
 
         #torrentDetailsTrackersTable thead th {
@@ -143,7 +137,7 @@ html[data-theme="light"][data-theme] body #page-torrents .notebook-brand {
     }
 
     html[data-theme]:not([data-theme="terminal"], [data-theme="sunset"]) body #page-torrents {
-        --torrent-sidebar-width: 200px;
+        &:not(.is-sidebar-collapsed) { --torrent-sidebar-width: 182px; }
 
         > torrent-sidebar {
             width: var(--torrent-sidebar-width) !important;
@@ -167,7 +161,12 @@ html[data-theme="light"][data-theme] body #page-torrents .notebook-brand {
             :is(.sports-wordmark, .yankees-wordmark, .mets-script) { font-size: 21px !important; }
             :is(.sports-club-sport, .sports-title-caption, .mets-identity-caption, .yankees-kicker) { display: none !important; }
             :is(.sports-logo-stage, .mets-cap-stage, .yankees-crest) { width: 100%; height: 53px; min-height: 0; }
-            .sports-identity img { max-height: 44px; }
+            :is(.sports-logo-stage, .mets-cap-stage, .yankees-crest)::before { width: 44px; height: 44px; }
+            .sports-identity img { width: auto; max-height: 38px; }
+            .sports-identity :is(.sports-motif, .yankees-stadium-lines, .mets-skyline) { max-height: 50px; }
+            .usa-identity { gap: 7px; }
+            .usa-identity strong { font-size: 21px; }
+            .usa-flag-mark { width: 36px; height: auto; }
             .nav > .nav-item {
                 gap: 4px;
                 min-height: 32px;
@@ -224,9 +223,14 @@ html[data-theme="light"][data-theme] body #page-torrents .notebook-brand {
             font-size: 10px !important;
             letter-spacing: .04em !important;
         }
-        .deck-overview .deck-stat-copy > strong {
-            font-size: clamp(12px, 2vw, 20px) !important;
-            line-height: 1.2;
+        .deck-overview .deck-stat-copy {
+            width: 100%;
+            padding: 0;
+            > strong {
+                font-size: clamp(13px, 2vw, 20px) !important;
+                line-height: 1.2;
+                padding-right: 0;
+            }
         }
 
         .deck-overview .deck-control-strip {
@@ -250,7 +254,7 @@ html[data-theme="light"][data-theme] body #page-torrents .notebook-brand {
 
         #torrentTable .library-heading-short { display: inline; }
         #torrentTable .library-heading-full { display: none; }
-        #torrentTable.fit-columns thead th { font-size: 11px !important; }
+        #torrentTable .library-heading-short { white-space: nowrap; }
         #torrentTable.fit-columns-tight thead th { padding-inline: 2px 5px !important; }
         #torrentTable .deck-row-state {
             width: 18px;
@@ -316,17 +320,11 @@ html[data-theme="light"][data-theme] body #page-torrents .notebook-brand {
         .deck-toolbar-right { display: none; }
         .deck-toolbar-left .terminal-session-actions button { font-size: 14px; }
         .deck-overview .deck-stat-copy > strong { display: block; }
-        #torrentTable .ui.torrent.progress.deck-progress {
-            flex-direction: column;
-            gap: 0;
-            overflow: hidden;
-        }
-        #torrentTable .deck-progress-track { min-width: 0; width: 100%; flex-basis: auto; }
         .status-bar .status-ip { max-width: 34%; }
     }
 }
 
-@media (min-width: 1050px) and (min-height: 761px) {
+@media (min-width: 1281px) and (min-height: 841px) {
     html[data-theme] body .main.wrapper[data-sport] #page-torrents .deck-overview .deck-stats-grid .deck-stat-card {
         display: flex !important;
         flex-direction: row !important;
@@ -357,7 +355,7 @@ html[data-theme="light"][data-theme] body #page-torrents .notebook-brand {
     }
 }
 
-@media (min-width: 701px) and (max-width: 900px) {
+@media (max-width: 900px) {
     html[data-theme][data-theme][data-theme] body #page-torrents .deck-overview .deck-stats-grid {
         grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
     }
@@ -365,7 +363,7 @@ html[data-theme="light"][data-theme] body #page-torrents .notebook-brand {
 
 @media (max-width: 700px) {
     html[data-theme][data-theme][data-theme] body #page-torrents {
-        --torrent-sidebar-width: 118px;
+        --torrent-sidebar-width: 124px;
         &.is-sidebar-collapsed { --torrent-sidebar-width: 58px; }
         .deck-overview .terminal-session-actions { margin-inline-start: 0; gap: 2px; }
         .deck-overview .terminal-session-actions button { padding-inline: 4px; }
@@ -389,5 +387,150 @@ html[data-theme="light"][data-theme] body #page-torrents .notebook-brand {
         }
         .deck-overview .dh-switches > div > span { display: none; }
         .deck-overview .dh-switches button { padding-inline: 4px; }
+    }
+}
+
+// The WebUI's dashboard-density rules target a different shell. Keep the
+// desktop's sidebar width, zoom, and four live statistics in sync here.
+html[data-theme] body #page-torrents torrent-sidebar {
+    --deck-sidebar-size: var(--torrent-sidebar-width);
+}
+@media (min-width: 1101px) {
+    html[data-theme]:not([data-theme="darkhand"], [data-theme="terminal"], [data-theme="dark"], [data-theme="light"], [data-theme="ocean"], [data-theme="sunset"]) body #page-torrents:not(.is-sidebar-collapsed) {
+        --torrent-sidebar-width: clamp(192px, 15vw, 230px);
+    }
+}
+@media (min-width: 901px) and (max-width: 1280px), (min-width: 901px) and (max-height: 840px) {
+    html[data-theme][data-theme] body #page-torrents .deck-overview {
+        .deck-stats-grid {
+            grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+            gap: 7px !important;
+            margin: 0 0 8px !important;
+        }
+        .deck-stats-grid .deck-stat-card:nth-child(n) {
+            display: flex !important;
+            flex-direction: row !important;
+            align-items: center !important;
+            justify-content: center !important;
+            height: 76px !important;
+            min-height: 0 !important;
+            padding: 7px 8px !important;
+            gap: 8px !important;
+            .deck-stat-copy {
+                display: flex !important;
+                flex-direction: column;
+                min-width: 0;
+                width: auto;
+                padding: 0;
+                gap: 3px;
+                align-items: flex-start;
+                > span, > strong { margin: 0; position: static !important; transform: none; text-align: left; }
+                > span { font-size: 11px !important; letter-spacing: .04em; }
+                > strong { padding-right: 0; font-size: clamp(16px, 1.7vw, 23px) !important; line-height: 1.1 !important; }
+                > small { display: none !important; }
+            }
+            .deck-stat-icon {
+                position: static !important;
+                flex: none;
+                width: 27px !important;
+                height: 27px !important;
+                margin: 0 !important;
+                svg { width: 21px !important; height: 21px !important; }
+            }
+            .deck-stat-chart {
+                position: absolute !important;
+                inset: auto 8px 4px !important;
+                width: calc(100% - 16px) !important;
+                height: 8px !important;
+                pointer-events: none;
+            }
+            .theme-detail { display: none !important; }
+        }
+        :is(.forest-masthead, .matrix-masthead, .usa-masthead, .sports-facts-masthead) {
+            height: clamp(78px, 15vh, 114px) !important;
+            min-height: 0 !important;
+            margin-bottom: 9px !important;
+        }
+        .forest-feature {
+            padding-block: 6px;
+            h2 { font-size: clamp(18px, 2.1vw, 26px); margin-block: 3px; }
+        }
+        .sunset-masthead { min-height: 76px; }
+        .sunset-ticket-strip .deck-stat-chart { display: none !important; }
+    }
+}
+
+// Leave the full label and count in view, even beside three-digit counts.
+@media (max-width: 1280px) {
+    html[data-theme]:not([data-theme="terminal"]) body #page-torrents torrent-sidebar .torrent.sidebar:not(.collapsed) .sidebar-scroll > .nav {
+        padding-inline: 0 !important;
+        > li.nav-item {
+            grid-template-columns: 16px minmax(0, 1fr) auto;
+            gap: 5px;
+            padding-inline: 5px !important;
+            > .icon { font-size: 13px; }
+            .torrent-sidebar-item-label { text-align: start; }
+        }
+    }
+}
+@media (max-width: 700px) {
+    html[data-theme]:not([data-theme="terminal"]) body #page-torrents torrent-sidebar .torrent.sidebar:not(.collapsed) {
+        .sidebar-scroll { padding-inline: 5px !important; }
+        .sidebar-scroll > .nav > li.nav-item {
+            grid-template-columns: minmax(0, 1fr) auto;
+            gap: 2px;
+            padding-inline: 3px !important;
+            > .icon { display: none !important; }
+        }
+        .torrent-sidebar-footer { padding-inline: 4px !important; gap: 2px; justify-content: space-between; }
+        .terminal-preferences { font-size: 11px; padding-inline: 2px; }
+    }
+    html[data-theme] body #page-torrents .status-bar { padding-inline: 7px; gap: 7px; }
+    html[data-theme] body #page-torrents .status-bar .status-ip { display: none !important; }
+}
+
+// The CRT has text buttons and no separate title bar. Give search a real
+// track between the session actions and Paste, and keep the labels in flow.
+html[data-theme="terminal"] body #page-torrents {
+    .deck-overview .deck-control-strip {
+        display: grid;
+        grid-template-columns: max-content minmax(0, 1fr) max-content;
+        width: auto;
+        .deck-toolbar-left { width: auto; }
+        .deck-toolbar-search { width: 100%; max-width: none; }
+        .ui.fluid.search { flex: 1 1 auto; width: 100%; max-width: none; padding: 0 6px; }
+        .ui.input { min-width: 0; width: 100%; }
+        input.prompt { min-width: 0; width: 100%; }
+        .deck-paste-link::before { content: "[ Paste "; }
+    }
+    .deck-overview .deck-stats-grid .deck-stat-card {
+        padding-block: 5px !important;
+        .deck-stat-copy {
+            width: 100%;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 1px;
+            > span { position: static !important; transform: none; line-height: 1.1 !important; font-size: 15px !important; }
+        }
+    }
+}
+@media (min-width: 901px) {
+    html[data-theme="terminal"] body #page-torrents .deck-overview .deck-control-strip {
+        left: 31%;
+        max-width: none;
+    }
+}
+@media (min-width: 901px) and (max-width: 1200px) {
+    html[data-theme="terminal"] body #page-torrents .deck-overview .deck-control-strip { left: 12%; }
+}
+@media (max-width: 900px) {
+    html[data-theme="terminal"] body #page-torrents {
+        .deck-overview { padding-top: 51px; }
+        .deck-overview .deck-control-strip {
+            grid-template-columns: max-content minmax(0, 1fr);
+            .deck-toolbar-search .ui.fluid.search { display: block; }
+        }
+        .terminal-preferences { font-size: 14px; white-space: nowrap; }
     }
 }

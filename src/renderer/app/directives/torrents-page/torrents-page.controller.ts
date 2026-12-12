@@ -94,6 +94,9 @@ export class TorrentsPageController {
             seedingTime: "Time",
             dateAdded: "Added",
             dateCompleted: "Finished",
+            downloadLimit: "↓ Limit",
+            uploadLimit: "↑ Limit",
+            ratioLimit: "Max ratio",
         };
         $scope.totalUploadSpeed = 0;
         $scope.totalDownloaded = 0;

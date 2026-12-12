@@ -177,7 +177,7 @@ export class SortHeaderController implements SortHeader {
     }
 
     private readonly onMouseDown = (event: JQuery.TriggeredEvent) => {
-        if (this.disabled || $(event.target).closest(".rz-handle").length) {
+        if (this.disabled || $(event.target).closest(".rz-handle, button, input").length) {
             return;
         }
         this.isDragging = false;
@@ -192,7 +192,7 @@ export class SortHeaderController implements SortHeader {
         const wasDragging = this.isDragging;
         this.isDragging = false;
         this.windowElement.off("mousemove", this.onWindowMouseMove);
-        if (!this.disabled && !wasDragging && !$(event.target).closest(".rz-handle").length) {
+        if (!this.disabled && !wasDragging && !$(event.target).closest(".rz-handle, button, input").length) {
             this.sorting?.select(this.sortKey);
         }
     };

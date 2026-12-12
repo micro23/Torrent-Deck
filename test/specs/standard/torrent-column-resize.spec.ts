@@ -2,6 +2,8 @@ import chai from "chai"
 import { $, browser } from "@wdio/globals"
 import * as e2e from "../../e2e"
 import { createTorrentFile } from "../../torrent"
+import { clickVisibleElement, visibleBounds } from "../../e2e/geometry"
+import { eventually } from "../../e2e/eventually"
 import { configureSpec, createUniqueLabel, getTestFixture } from "../../framework/fixture"
 
 const { assert } = chai
@@ -9,6 +11,52 @@ const fixture = getTestFixture()
 
 describe("torrent column resizing", function () {
   configureSpec()
+
+  it("resizes both lines at a shared divider without changing wide widths or sorting", async function () {
+    const page = (await (await browser.getPuppeteer()).pages()).find(page => page.url().endsWith("/index.html"))
+    if (!page) throw new Error("Electron renderer not found")
+    const width = async (key: string) => (await visibleBounds(`#torrentTable th[data-col="${key}"]`)).width
+    // The resize observer publishes tracks on the next animation frame.
+    // Wait until the painted divider reflects its declared CSS width.
+    const waitForFit = async (selector: string) => {
+      await page.waitForFunction(selector => {
+        const cell = document.querySelector<HTMLElement>(selector)!
+        const target = Number(cell.querySelector(".rz-handle")?.getAttribute("aria-valuenow"))
+        return target > 0 && Math.abs(cell.offsetWidth - target) <= 1
+      }, {}, selector)
+    }
+    await page.setViewport({ width: 1280, height: 800 })
+    await page.waitForSelector("#torrentTable.fit-columns:not(.banded-columns)")
+    await waitForFit("#torrentTable th[data-col='decodedName']")
+    const wide = await width("decodedName")
+    try {
+      await page.setViewport({ width: 820, height: 650 })
+      await page.waitForSelector("#torrentTable.banded-columns")
+      const state = "#torrentTable th[data-col='statusMessage']"
+      const ratio = "#torrentTable th[data-col='ratio']"
+      await page.waitForFunction((a, b) => {
+        const first = document.querySelector(a)!.getBoundingClientRect()
+        const next = document.querySelector(b)!.getBoundingClientRect()
+        return next.top >= first.bottom - 1 && Math.abs(first.left - next.left) < 1
+      }, {}, state, ratio)
+      await waitForFit(state)
+      const original = await width("statusMessage")
+      await page.focus(ratio + " .rz-handle")
+      await page.keyboard.press("ArrowRight")
+      await eventually(() => width("statusMessage")).satisfies("resize the upper field from the lower divider", value => value > original + 4)
+      assert.closeTo(await width("ratio"), await width("statusMessage"), 1)
+      const sort = await $("#torrentTable th[data-col='decodedName']").getAttribute("aria-sort")
+      await clickVisibleElement("#torrentTable .library-columns")
+      await $("#page-settings-layout").waitForDisplayed()
+      await this.app.settingsCancel()
+      await this.app.torrentsPageIsVisible()
+      assert.equal(await $("#torrentTable th[data-col='decodedName']").getAttribute("aria-sort"), sort)
+    } finally {
+      await page.setViewport({ width: 1280, height: 800 })
+    }
+    await page.waitForSelector("#torrentTable.fit-columns:not(.banded-columns)")
+    await eventually(() => width("decodedName")).satisfies("recover the wide layout", value => Math.abs(value - wide) <= 1)
+  })
 
   it("lets a long torrent Name column auto-fit and shrink below 150 pixels", async function () {
     const filename = await createTorrentFile(fixture.tracker, {

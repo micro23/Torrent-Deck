@@ -21,7 +21,7 @@ const DEFAULT_SETTINGS: AppSettings = {
         contentScale: DEFAULT_CONTENT_SCALE,
         displayCompact: false,
         cleanNames: true,
-        fixedHeader: false,
+        fixedHeader: true,
         theme: 'darkhand',
         sidebarCollapsed: false,
         speedUnit: 'bytes',
