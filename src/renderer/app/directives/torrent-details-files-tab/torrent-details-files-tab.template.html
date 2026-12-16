@@ -11,21 +11,27 @@
   <div class="torrent-file-tools" ng-if="ctl.scope.loaded && ctl.scope.files.items.length">
     <input type="search" aria-label="Search torrent files" placeholder="Find files…"
       ng-model="ctl.fileSearch" ng-change="ctl.applyFileFilters()" ng-model-options="{ debounce: 75 }">
-    <select aria-label="Filter files by download selection" ng-if="ctl.canSelectFiles() || ctl.canChangeFilePriority()"
+    <select class="torrent-file-filter" aria-label="Filter files by download selection" ng-if="ctl.canSelectFiles() || ctl.canChangeFilePriority()"
       ng-model="ctl.fileFilter" ng-change="ctl.applyFileFilters()">
       <option value="all">All files</option><option value="wanted">Wanted</option><option value="skipped">Skipped</option>
+      <option ng-if="ctl.supportsCompletionFilter()" value="complete">Complete</option>
+      <option ng-if="ctl.supportsCompletionFilter()" value="incomplete">Incomplete</option>
     </select>
-    <select aria-label="Priority for matching files" ng-if="ctl.canChangeFilePriority() && (ctl.fileSearch || ctl.fileFilter !== 'all')"
+    <select class="torrent-matching-priority" aria-label="Priority for matching files" ng-if="ctl.canChangeFilePriority() && (ctl.fileSearch || ctl.fileFilter !== 'all')"
       ng-model="ctl.resultPriority" ng-change="ctl.applyResultPriority()" ng-disabled="!ctl.matchCount || ctl.scope.selectionUpdating">
       <option value="">Set matching priority</option>
       <option ng-repeat="priority in ctl.filePriorities() track by priority.id" value="{{ priority.id }}">{{ priority.label }}</option>
     </select>
     <span role="status" ng-if="ctl.fileSearch || ctl.fileFilter !== 'all'">{{ ctl.matchCount }} matching {{ ctl.matchCount === 1 ? 'file' : 'files' }}</span>
     <nav class="torrent-file-pages" aria-label="File pages" ng-if="ctl.pageCount > 1">
-      <button type="button" aria-label="Previous file page" ng-disabled="ctl.page === 1" ng-click="ctl.changePage(-1, $event)">‹</button>
-      <span role="status">{{ ctl.page }} / {{ ctl.pageCount }}</span>
-      <button type="button" aria-label="Next file page" ng-disabled="ctl.page === ctl.pageCount" ng-click="ctl.changePage(1, $event)">›</button>
+      <button type="button" aria-label="Previous file page" ng-disabled="ctl.page === 1" ng-click="ctl.goToPage(ctl.page - 1)">‹</button>
+      <select aria-label="File page" ng-model="ctl.page" ng-change="ctl.goToPage(ctl.page)"
+        ng-options="page as (page + ' of ' + ctl.pageCount) for page in ctl.pageNumbers"></select>
+      <button type="button" aria-label="Next file page" ng-disabled="ctl.page === ctl.pageCount" ng-click="ctl.goToPage(ctl.page + 1)">›</button>
     </nav>
+  </div>
+  <div class="torrent-details-feedback" role="status" ng-if="ctl.stale || ctl.priorityNotice">
+    {{ ctl.priorityNotice }} {{ ctl.stale ? 'Refresh failed. File details may be out of date.' : '' }}
   </div>
   <div role="alert" class="ui tiny negative message torrent-details-files-error" ng-if="ctl.scope.selectionError">
     {{ ctl.scope.selectionError }}
@@ -40,6 +46,9 @@
     <button type="button" ng-disabled="ctl.scope.selectionUpdating" ng-click="ctl.renameTarget = undefined">Cancel</button>
   </form>
   <div class="torrent-details-files-content torrent-details-table-content" tabindex="0" role="region" aria-label="Torrent files, all fields fit this panel" ng-if="!ctl.scope.error && (!ctl.scope.loading || ctl.scope.loaded)">
+    <div class="torrent-details-feedback" ng-if="ctl.continuedFolder" title="{{ ctl.continuedFolder }}">
+      <i class="folder open outline icon" aria-hidden="true"></i><bdi>{{ ctl.continuedFolder }}</bdi>
+    </div>
     <table
       id="torrentDetailsFilesTable"
       data-role="torrent-details-files-table"
@@ -90,6 +99,7 @@
           ng-repeat="row in ctl.scope.sortedFiles track by row.key + ':' + (row.data.priorityId || 'mixed')"
           ng-class="{ 'torrent-details-folder-row': row.isDirectory }"
           data-file-index="{{ row.file.index }}"
+          data-file-key="{{ row.key }}"
           data-file-path="{{ row.data.path }}"
         >
           <td ng-repeat="column in ctl.scope.files.columns track by column.id" data-col="{{ column.id }}">
@@ -132,7 +142,7 @@
                   <div class="ui tiny indicating progress">
                     <div class="bar" ng-style="{ width: ctl.fileProgressPercent(row.data) + '%' }"></div>
                   </div>
-                  <span>{{ ctl.fileProgressPercent(row.data) | number:1 }}%</span>
+                  <span>{{ row.data.progress &lt; 0 ? '—' : (ctl.fileProgressPercent(row.data) | number:1) + '%' }}</span>
                 </div>
                 <div
                   ng-switch-default

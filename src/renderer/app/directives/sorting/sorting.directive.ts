@@ -6,6 +6,7 @@ export class SortingDirective implements IDirective {
     bindToController = true;
     scope = {
         mode: "<",
+        libraryColumns: "<?",
         onSortChange: "&?",
         defaultSortKey: "@?",
         defaultSortOrder: "<?",

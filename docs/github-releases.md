@@ -33,3 +33,11 @@ CI defaults to Deluge 2 only. Do not run other client tests until explicitly req
 ## Torrent-Deck identity
 
 The repository and update feed are `micro23/Torrent-Deck`. The application, bundle ID, executable, installer names, and icons use Torrent-Deck from 2.19.0. Install Torrent-Deck once and launch it to migrate profiles and register .torrent files. See [file-opening instructions](file-associations.md).
+
+## Set up another Mac
+
+Use the same release tag or branch on each Mac. Install Xcode Command Line Tools, Git, GitHub CLI, Docker Desktop and a Node version manager. From the repository root, select the version in `.nvmrc` (Node 22), check `node --version`, `npm --version`, `gh auth status` and `xcode-select -p`, then run `npm ci` with the checked-in lockfile. Avoid copying dependencies or build output between machines. Use `gh` with `--repo micro23/Torrent-Deck` so a fork checkout targets this release feed.
+
+Before packaging, run `npm run lint`, `npm run build`, then the headless Deluge tests described above. Start Docker Desktop with `docker desktop start`, confirm `docker info` succeeds before integration tests, and use `docker desktop stop` when finished. Each Mac with repository write access can trigger the shared three-platform release by pushing a matching version tag.
+
+For a local signing check, use Keychain Access to compare the public Developer ID Application certificate fingerprint with the leaf certificate on the last signed release. Verify the extracted app with `codesign --verify --deep --strict --verbose=2` and inspect it with `codesign -dv --verbose=4`. An ad-hoc signature has no certificate fingerprint. If a Developer ID is needed, transfer the original identity privately in an encrypted export and import it into the protected login keychain. Keep signing material, passwords and notarization credentials out of the repository, shell history, and logs. Confirm Gatekeeper and stapler checks for a notarized build.

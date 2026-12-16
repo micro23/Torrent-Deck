@@ -30,12 +30,61 @@ describe("torrent library navigation", function () {
         await torrent.waitForExist()
       }
 
+      const query = 'name:"atlas-café" size:>0 -harbor'
+      const palette = $("#command-palette-search")
+      const openPalette = async () => {
+        await browser.keys([Key.Control, "k"])
+        await palette.waitForDisplayed()
+      }
+      await openPalette()
+      await palette.setValue(query)
+      await $("[data-command='show-matches']").waitForDisplayed()
+      await browser.keys([Key.Control, Key.Enter])
+      await eventually(() => search.getValue()).equals(query)
+      await eventually(() => $$(rowSelector).length).equals(1)
+      await openPalette()
+      await clickVisibleElement("[data-command='pin']")
+      await eventually(() => $("[data-command='pinned-search'] kbd").getText()).equals("1")
+      await browser.keys("Escape")
+      await clear.click()
+      await eventually(() => $$(rowSelector).length).equals(2)
+      await openPalette()
+      await clickVisibleElement("[data-command='pinned-search']")
+      await eventually(() => search.getValue()).equals(query)
+      await openPalette()
+      await clickVisibleElement("[data-command='unpin']")
+      await $("[data-command='pinned-search']").waitForExist({ reverse: true })
+      await browser.keys("Escape")
+      await clear.click()
+      await eventually(() => $$(rowSelector).length).equals(2)
+
+      const speed = "#torrentTable th[data-col='downloadSpeed']"
+      const size = "#torrentTable th[data-col='size']"
+      await clickVisibleElement(size)
+      const puppeteer = await browser.getPuppeteer()
+      const page = (await puppeteer.pages()).find(page => page.url().endsWith("/index.html"))
+      if (!page) throw new Error("Electron renderer not found")
+      await page.keyboard.down("Shift")
+      try {
+        await clickVisibleElement(speed)
+      } finally {
+        await page.keyboard.up("Shift")
+      }
+      await eventually(() => $(size).getAttribute("aria-sort")).equals("descending")
+      await eventually(() => $(speed).getAttribute("data-sort-priority")).equals("2")
+      await browser.keys([Key.Shift, Key.Enter])
+      await eventually(() => $(speed).getAttribute("class")).satisfies("use ascending order for ties", value => value.includes("sortup"))
+      await clickVisibleElement(speed)
+      await eventually(() => $(speed).getAttribute("aria-sort")).equals("descending")
       await search.setValue("cafe\u0301")
       await eventually(() => $(".library-results [role='status']").getText()).equals("Showing 1 of 2 torrents")
       await browser.keys("ArrowDown")
       const match = $(rowSelector)
       await eventually(() => match.getAttribute("aria-current")).equals("true")
       await clickVisibleElement("#torrentTable .torrent-select-results")
+      await $("[data-role='selection-size']").waitForDisplayed()
+      await $("[data-role='selection-down']").waitForDisplayed()
+      await $("[data-role='selection-up']").waitForDisplayed()
       await $("torrent-sidebar [data-state='all']").click()
       await eventually(() => $$(rowSelector + ".active").length).equals(1)
       await $("torrent-sidebar [data-state='error']").click()

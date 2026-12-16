@@ -1,0 +1,66 @@
+html[data-theme] .deck-command-palette {
+    .deck-command-list {
+        grid-template-columns: minmax(0, 1fr);
+        button { min-width: 0; }
+        button:focus-visible { outline: 2px solid var(--cyan); outline-offset: -2px; }
+        small { display: block; color: var(--muted); font-size: 12px; }
+    }
+    .deck-pinned {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        kbd { font-size: 12px; font-variant-numeric: tabular-nums; }
+    }
+    .deck-sort-tools {
+        display: grid;
+        gap: 6px;
+        padding: 8px;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        > div { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 40%); gap: 8px; }
+        select {
+            min-width: 0;
+            background: var(--surface-2);
+            border: 1px solid var(--line-strong);
+            border-radius: 5px;
+            padding: 6px;
+            font: inherit;
+            color: var(--text);
+            &:disabled { opacity: .6; }
+        }
+        button { min-height: 32px; color: var(--cyan); }
+    }
+    .deck-search-examples button { width: 100%; }
+    .deck-command-hint { flex-wrap: wrap; }
+}
+html[data-theme] body #page-torrents {
+    #torrentTable.fit-columns > thead > tr > th[data-col] {
+        &:focus-visible { outline: 2px solid var(--cyan); outline-offset: -2px; }
+        &[data-sort-priority="2"] {
+            padding-right: 16px !important;
+            .sorting.icon::after {
+                content: '2';
+                position: absolute;
+                left: 0;
+                top: -8px;
+                font: 700 9px/1 system-ui, sans-serif;
+                color: var(--cyan);
+            }
+        }
+    }
+    .torrent-selection-menu {
+        gap: 6px 10px;
+        padding: 6px 10px;
+        margin-block: 6px;
+        .selection-summary {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-wrap: wrap;
+            gap: 3px 10px;
+            font-size: 13px;
+            font-variant-numeric: tabular-nums;
+            span { white-space: nowrap; }
+            [data-role="selection-down"] { color: var(--cyan); }
+        }
+    }
+}

@@ -1,5 +1,7 @@
 import { connectionIdentity } from "@shared/server-address";
 import { historyStorageKey } from "@renderer/app/directives/torrents-page/speed-history";
+import { saveTrackerIcons, trackerIconsEnabled } from "../tracker-favicon/favicon-candidates";
+import { matchingControl, preferenceIndex, preferenceTerms } from "./preference-search";
 import type { AppMeta, ThemeInfo } from "@shared/ipc-contract";
 import type { ElectorrentRootScope } from "@renderer/app/types/root-scope";
 
@@ -19,6 +21,8 @@ export class SettingsPageController {
         let serverCopy: any;
         let originalSettings: any;
         let originalMagnets: boolean;
+        let originalIcons: boolean;
+        let sectionText: Record<string, string>;
         $scope.settingsSections = [
             { id: "general", label: "General Settings", icon: "settings" },
             { id: "connection", label: "Connection", icon: "sitemap" },
@@ -27,6 +31,8 @@ export class SettingsPageController {
             { id: "advanced", label: "Advanced", icon: "lab" },
             { id: "about", label: "About", icon: "at" },
         ];
+        $scope.visibleSections = $scope.settingsSections;
+        $scope.preferenceQuery = "";
 
         $scope.settings = {};
         $scope.server = {};
@@ -76,6 +82,7 @@ export class SettingsPageController {
                 windows: () => meta.isWindows,
                 linux: () => meta.isLinux,
             };
+            sectionText = undefined;
             return loadAllSettings();
         }).catch(() => {
             $scope.settingsError = "Unable to load your settings. Restart Torrent-Deck before making changes.";
@@ -87,7 +94,8 @@ export class SettingsPageController {
         function loadAllSettings(serverId?: string) {
             $scope.confirmDiscard = false;
             $scope.settingsReady = false;
-            $scope.layoutDraft = {};
+            originalIcons = trackerIconsEnabled();
+            $scope.layoutDraft = { fetchTrackerIcons: originalIcons };
             $scope.settings = settingsService.getAllSettingsCopy();
             loadServerReference(serverId);
 
@@ -121,6 +129,7 @@ export class SettingsPageController {
         }
 
         $scope.$on("setting:load", (_event: unknown, serverId?: string) => {
+            clearSearch();
             Promise.resolve(loadPromise).then(() => {
                 if (!$scope.settingsError) return loadAllSettings(serverId);
             }).catch(() => {
@@ -132,6 +141,7 @@ export class SettingsPageController {
         });
 
         $scope.$on("setting:theme-picker", () => {
+            clearSearch();
             $scope.page = "general";
         });
 
@@ -186,7 +196,8 @@ export class SettingsPageController {
         };
 
         $scope.cancel = () => {
-            const edited = $scope.settingsReady && ($scope.layoutDraft?.previousColumns || $scope.general.magnets !== originalMagnets
+            const edited = $scope.settingsReady && ($scope.layoutDraft?.resetWidths || $scope.general.magnets !== originalMagnets
+                || $scope.layoutDraft.fetchTrackerIcons !== originalIcons
                 || !angular.equals($scope.settings, originalSettings));
             if (edited) {
                 $scope.confirmDiscard = true;
@@ -250,10 +261,17 @@ export class SettingsPageController {
             }).then(() => {
                 return writeSettings();
             }).then(() => {
-                if ($scope.layoutDraft?.previousColumns) $rootScope.$broadcast("library:reset-widths", $scope.server.id);
+                if ($scope.layoutDraft.resetWidths) $rootScope.$broadcast("library:reset-widths", $scope.server.id);
+                const iconChoice = $scope.layoutDraft.fetchTrackerIcons;
+                let iconsSaved = true;
+                if (iconChoice !== originalIcons) {
+                    iconsSaved = saveTrackerIcons(iconChoice);
+                    $rootScope.$broadcast("tracker-icons:changed");
+                }
                 $scope.close();
                 $rootScope.$broadcast("new:settings", $scope.settings);
-                $notify.ok("Saved Settings", "Your settings have been updated");
+                if (iconsSaved) $notify.ok("Saved Settings", "Your settings have been updated");
+                else $notify.warning("Tracker icons are off", "Unable to save icon access on this device. Check this setting after restarting.");
             }).catch((err: unknown) => {
                 $scope.$emit("hide:loading");
                 console.error("Settings Error", err);
@@ -268,12 +286,63 @@ export class SettingsPageController {
             return $scope.page === page ? "active" : "";
         };
 
-        $scope.$on("shortcut:find-sections", (_event: unknown, query: string, matches: Array<{ id: string; label: string }>) => {
-            const terms = query.toLowerCase().split(/\s+/);
-            for (const section of $scope.settingsSections) {
-                const name = "preferences " + section.label.toLowerCase();
-                if (terms.every(term => name.includes(term))) matches.push(section);
+        function clearSearch() {
+            $scope.preferenceQuery = "";
+            $scope.visibleSections = $scope.settingsSections;
+        }
+
+        function findSections(query: string) {
+            const terms = preferenceTerms(query);
+            if (!terms.length) return $scope.settingsSections;
+            sectionText ??= preferenceIndex($scope.is.linux());
+            const columns = $scope.server?.columns?.map(col => col.name).join(" ").toLowerCase() || "";
+            return $scope.settingsSections.filter(section => {
+                const names = section.id === "layout" ? columns : "";
+                const text = `preferences ${section.label.toLowerCase()} ${sectionText[section.id]} ${names}`;
+                return terms.every(term => text.includes(term));
+            });
+        }
+
+        function showMatch(focus = false) {
+            requestAnimationFrame(() => {
+                const section = document.getElementById("page-settings-" + $scope.page);
+                if (!section) return;
+                const target = matchingControl(section, preferenceTerms($scope.preferenceQuery));
+                if (!target) return;
+                target.scrollIntoView({ block: "nearest" });
+                if (focus) {
+                    if (target.tabIndex < 0) target.tabIndex = -1;
+                    target.focus({ preventScroll: true });
+                }
+            });
+        }
+
+        $scope.filterSections = () => {
+            const matches = findSections($scope.preferenceQuery);
+            $scope.visibleSections = matches;
+            if (matches.length && !matches.some(section => section.id === $scope.page)) $scope.page = matches[0].id;
+            if (matches.length && $scope.preferenceQuery) showMatch();
+        };
+
+        $scope.searchKey = (event: KeyboardEvent) => {
+            const matches = $scope.visibleSections;
+            if (event.key === "Escape" && $scope.preferenceQuery) {
+                event.preventDefault();
+                event.stopPropagation();
+                clearSearch();
+            } else if (matches.length && (event.key === "ArrowDown" || event.key === "ArrowUp")) {
+                event.preventDefault();
+                const current = matches.findIndex(section => section.id === $scope.page);
+                const offset = event.key === "ArrowDown" ? 1 : -1;
+                $scope.gotoPage(matches[(current + offset + matches.length) % matches.length].id);
+            } else if (event.key === "Enter" && matches.length) {
+                event.preventDefault();
+                showMatch(true);
             }
+        };
+
+        $scope.$on("shortcut:find-sections", (_event: unknown, query: string, matches: Array<{ id: string; label: string }>) => {
+            matches.push(...findSections(query));
         });
 
         $scope.toggleDefaultServer = (server: any) => {
@@ -304,9 +373,11 @@ export class SettingsPageController {
 
         $scope.gotoPage = (page: string) => {
             $scope.page = page;
+            showMatch();
         };
 
         $scope.$on("settings:page", (event: unknown, page: string, force: boolean) => {
+            clearSearch();
             $scope.force = force || false;
             $scope.gotoPage(page);
         });

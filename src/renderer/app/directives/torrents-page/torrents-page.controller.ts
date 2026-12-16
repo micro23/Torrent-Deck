@@ -1,17 +1,20 @@
 import { readTransferLink } from "@shared/transfer-link";
 import type { SpeedRecording } from "@shared/ipc-contract";
 import { connectionIdentity } from "@shared/server-address";
-import { compactSpeedHistory, historyStorageKey, speedPlot, validSpeedSample } from "./speed-history";
+import { compactSpeedHistory, historyStorageKey, nearestSpeedPoint, speedPlot, validSpeedSample } from "./speed-history";
+import { compileLibraryQuery, searchFields, selectionTotals } from "./library-search";
 import Fuse from "fuse.js";
 import type { Torrent } from "@renderer/app/bittorrent/abstracttorrent";
 import { TorrentUploadOptions } from "@renderer/app/bittorrent/torrentclient";
 import { PendingTorrentUploadItem, PendingTorrentUploadList } from "@renderer/app/directives/add-torrent-modal/add-torrent-modal.directive";
 import { ModalController } from "@renderer/app/directives/modal/modal.controller";
+import { Column, type ColumnProps } from "@renderer/app/services/column";
 import type { SortChange } from "@renderer/app/directives/sorting/sorting.controller";
 import { matchesLabelFilter } from "@renderer/app/directives/torrent-sidebar/torrent-label-filter";
 import { DEFAULT_TABLE_RESIZE_OPTIONS } from "@renderer/app/lib/table-resize-options";
 import type { ElectorrentRootScope } from "@renderer/app/types/root-scope";
 import type { TorrentActionItem } from "@shared/torrent-actions";
+import { prepareQueueMove, queueSelection } from "@shared/queue-position";
 import { getOceanTrace, summarizeOceanLibrary } from "./ocean-telemetry";
 
 interface TorrentControllerScope extends angular.IScope {
@@ -56,7 +59,7 @@ export class TorrentsPageController {
 
         let selected: any[] = [];
         let allTorrents: Torrent[] = [];
-        let searchCache: { query: string; ids: string[]; fields: Map<string, string[]> } | undefined;
+        let searchCache: { ids: Map<string, string[]>; fields: Map<string, string[]> } | undefined;
         let nameOrder: { descending: boolean; ids: string[]; names: Map<string, string> } | undefined;
         let contextIds: string[] = [];
         let detailsTorrent: any = null;
@@ -119,6 +122,17 @@ export class TorrentsPageController {
             $rootScope.deckLayout[key] = value;
             try { localStorage.setItem(layoutKey, JSON.stringify($rootScope.deckLayout)); } catch { /* Storage may be unavailable. */ }
         };
+        const compactKey = "torrent-deck.compact-dashboard";
+        $rootScope.compactDashboard = readStored(compactKey, false) === true;
+        $scope.toggleDashboard = () => {
+            $rootScope.compactDashboard = !$rootScope.compactDashboard;
+            try { localStorage.setItem(compactKey, JSON.stringify($rootScope.compactDashboard)); } catch { /* Keep this window usable. */ }
+            if (!$rootScope.compactDashboard && $rootScope.deckTheme === "darkhand") {
+                renderDeckHistory();
+                void refreshRecorder();
+            }
+        };
+        $scope.$on("dashboard:toggle", $scope.toggleDashboard);
         const savedMinutes = Number(readStored("electorrent-deck-chart-minutes", 5));
         const chart: { minutes: number; customMinutes?: number } = $scope.deckChart = { minutes: Number.isInteger(savedMinutes) && savedMinutes >= 1 && savedMinutes <= 129600 ? savedMinutes : 5 };
         let historyKey = "";
@@ -132,7 +146,46 @@ export class TorrentsPageController {
         let historyGeneration = 0;
         let historyReading = false;
 
+        let graph: ReturnType<typeof speedPlot>;
+        const sampleTime = new Intl.DateTimeFormat(undefined, {
+            month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", second: "2-digit",
+        });
+        function showSample(index: number) {
+            const point = graph?.points[index];
+            $scope.inspected = point && {
+                index, time: point[0], label: sampleTime.format(point[0]),
+                download: point[1], upload: point[2],
+                x: 100 * (point[0] - graph.start) / graph.span,
+                downY: (110 - point[1] / graph.max * 100) * .8,
+                upY: (110 - point[2] / graph.max * 100) * .8,
+            };
+        }
+        $scope.inspectChart = (event?: MouseEvent) => {
+            if (!graph?.points.length) return;
+            if (!event) {
+                showSample($scope.inspected?.index ?? graph.points.length - 1);
+                return;
+            }
+            const rect = (event.currentTarget as Element).getBoundingClientRect();
+            showSample(nearestSpeedPoint(graph.points, graph.start + graph.span * (event.clientX - rect.left) / rect.width));
+        };
+        $scope.chartKey = (event: KeyboardEvent) => {
+            if (!graph?.points.length) return;
+            const last = graph.points.length - 1;
+            const index = $scope.inspected?.index ?? last;
+            const keys: Record<string, number> = {
+                Home: 0, End: last, ArrowLeft: index - 1, ArrowDown: index - 1, ArrowRight: index + 1, ArrowUp: index + 1,
+                PageDown: index - 10, PageUp: index + 10,
+            };
+            if (event.key === "Escape") (event.currentTarget as HTMLElement).blur();
+            else if (Object.prototype.hasOwnProperty.call(keys, event.key)) showSample(Math.min(last, Math.max(0, keys[event.key])));
+            else return;
+            event.preventDefault();
+            event.stopPropagation();
+        };
+
         function resetRecorder() {
+            $scope.inspected = undefined;
             historyGeneration++;
             nextHistoryRead = 0;
             historyReading = false;
@@ -166,7 +219,9 @@ export class TorrentsPageController {
         }
 
         function renderDeckHistory() {
-            const graph = speedPlot(recording?.samples ?? speedHistory, recording?.now ?? Date.now(), chart.minutes, recording?.interval);
+            graph = speedPlot(recording?.samples ?? speedHistory, recording?.now ?? Date.now(), chart.minutes, recording?.interval);
+            $scope.sampleCount = graph.points.length;
+            if ($scope.inspected) showSample(nearestSpeedPoint(graph.points, $scope.inspected.time));
             $scope.deckChartMax = graph.max;
             $scope.deckHistoryPaths = graph.paths;
             $scope.deckChartLabels = graph.labels;
@@ -175,7 +230,7 @@ export class TorrentsPageController {
 
         async function refreshRecorder() {
             const client = $rootScope.$btclient;
-            if ($rootScope.deckTheme !== "darkhand" || !client?.getSpeedHistory || !historyKey ||
+            if ($rootScope.compactDashboard || $rootScope.deckTheme !== "darkhand" || !client?.getSpeedHistory || !historyKey ||
                 historyReading || Date.now() < nextHistoryRead) return;
             const generation = historyGeneration;
             historyReading = true;
@@ -221,7 +276,7 @@ export class TorrentsPageController {
                 saveDeckHistory();
                 lastHistorySave = now;
             }
-            if ($rootScope.deckTheme === "darkhand" || !$scope.libraryReady) renderDeckHistory();
+            if (($rootScope.deckTheme === "darkhand" && !$rootScope.compactDashboard) || !$scope.libraryReady) renderDeckHistory();
             void refreshRecorder();
         }
         $scope.downloadChart = "";
@@ -396,8 +451,9 @@ export class TorrentsPageController {
                         }
                     } catch (error) {
                         if (!isCurrent()) return;
+                        item.unconfirmed = true;
                         $scope.pendingTorrentFiles.push(item);
-                        $notify.alert("Could not add torrent", error instanceof Error ? error.message : String(error));
+                        $notify.alert("Could not confirm torrent", error instanceof Error ? error.message : String(error));
                     }
                 }
             }).catch((error: unknown) => {
@@ -508,10 +564,52 @@ export class TorrentsPageController {
         };
 
         $scope.$on("shortcut:add-torrent", () => $scope.openTorrentFiles());
-        $scope.$on("shortcut:find-torrents", (_event, query: string, results: Array<{ id: string; name: string }>) => {
-            for (const torrent of searchLibrary(query).slice(0, 8)) {
-                results.push({ id: torrent.id, name: torrent.name || torrent.decodedName });
+        const pinStorageKey = () => `torrent-deck.pins.${$rootScope.$server?.id}`;
+        const sessionPins = new Map<string, string[]>();
+        const savedSearches = (): string[] => {
+            const key = pinStorageKey();
+            const stored = sessionPins.get(key) || readStored(key, []);
+            const pins: string[] = Array.isArray(stored) ? stored.filter(value => typeof value === "string" && value.trim()) : [];
+            return [...new Set(pins)];
+        };
+        $scope.$on("shortcut:library", (_event, palette, opening: boolean) => {
+            if (opening) {
+                $scope.torrentSearch?.query?.$commitViewValue();
+                palette.sort = {
+                    sortKey: $scope.filters.sort || "dateAdded", descending: $scope.filters.order ?? true,
+                    secondary: $scope.filters.secondary || "", secondaryDescending: $scope.filters.secondaryDescending ?? true,
+                };
             }
+            const query = palette.query.trim();
+            const pins = savedSearches();
+            const current = $scope.filters.search?.trim();
+            palette.pinnable = current && !pins.includes(current) ? current : "";
+            const words = query.toLowerCase().split(/\s+/);
+            palette.pins = pins.filter(pin => words.every(word => ("pinned searches " + pin.toLowerCase()).includes(word)))
+                .map(pin => ({ query: pin, count: searchLibrary(pin).length }));
+            const results = query ? searchLibrary(query) : [];
+            palette.total = results.length;
+            palette.torrents = results.slice(0, 8).map(torrent => ({ id: torrent.id, name: torrent.name || torrent.decodedName }));
+        });
+        $scope.$on("shortcut:pin", (_event, query: string, remove: boolean) => {
+            const pins = savedSearches().filter(pin => pin !== query);
+            if (!remove) pins.unshift(query);
+            const key = pinStorageKey();
+            try {
+                if (pins.length) localStorage.setItem(key, JSON.stringify(pins));
+                else localStorage.removeItem(key);
+                sessionPins.delete(key);
+            } catch {
+                sessionPins.set(key, pins);
+                $notify.warning("Local storage unavailable", "This change to your pinned searches lasts until you close the app.");
+            }
+        });
+        $scope.$on("shortcut:apply-search", (_event, search: string) => {
+            $scope.torrentSearch?.query?.$rollbackViewValue();
+            Object.assign($scope.filters, { search, status: "all", label: undefined, tracker: undefined });
+            $scope.statusCounts = countTorrentsByStatus(allTorrents);
+            applyLibraryFilters();
+            $timeout(() => document.getElementById("torrentTable")?.focus({ preventScroll: true }));
         });
         $scope.$on("shortcut:open-torrent", (_event, id: string) => $scope.revealTorrent(id));
         $scope.revealTorrent = (id: string) => {
@@ -623,7 +721,8 @@ export class TorrentsPageController {
         }
 
         function syncSelectedTorrents() {
-            void window.electorrent.bittorrent.setSelectedTorrents(selected.map((torrent) => torrent.id));
+            $scope.selectionTotals = selectionTotals(selected);
+            void window.electorrent.bittorrent.setSelectedTorrents(selected.map((torrent) => torrent.id), queueSelection(selected));
         }
 
         function syncAfterTorrentMutation() {
@@ -1097,6 +1196,18 @@ export class TorrentsPageController {
         };
 
         $scope.navigateSelection = (event: KeyboardEvent) => {
+            if (event.target === event.currentTarget && (event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "a") {
+                event.preventDefault();
+                selectAll();
+                return;
+            }
+            if (event.target === event.currentTarget && event.key === "Escape" && selected.length) {
+                event.preventDefault();
+                event.stopPropagation();
+                deselectAll();
+                syncSelectedTorrents();
+                return;
+            }
             const boundary = event.key === "Home" || event.key === "End";
             if (event.target !== event.currentTarget || (!boundary && event.key !== "ArrowUp" && event.key !== "ArrowDown") || $scope.arrayTorrents.length === 0) {
                 return;
@@ -1204,55 +1315,65 @@ export class TorrentsPageController {
                 openDeleteConfirmation(action, label, actionTorrents);
                 return $q.resolve();
             }
+            if (item?.queueDirection) {
+                const move = prepareQueueMove(item.queueDirection, actionTorrents);
+                if (move.disabledReason) {
+                    $notify.warning("Queue", move.disabledReason);
+                    return $q.resolve();
+                }
+                const generation = pollingGeneration;
+                const client = $rootScope.$btclient;
+                const current = () => generation === pollingGeneration && $rootScope.$btclient === client;
+                return action.call(client, actionTorrents).then(() => {
+                    if (!current()) return;
+                    // A null RPC result doesn't guarantee a move. Use the same
+                    // full refresh as other mutations, even for a large selection.
+                    return $scope.update(true).then(() => {
+                        if (current()) $notify.ok("Queue", move.describeResult($scope.torrents));
+                    }, () => {
+                        if (current()) $notify.warning("Queue", "Request sent. Could not check the new position.");
+                    });
+                }, (err: unknown) => {
+                    if (current()) $notify.alert("Queue", actionErrorMessage(err));
+                });
+            }
             return runContextAction(action, actionTorrents);
         };
 
-        $scope.changeSorting = ({ sortKey, descending }: SortChange) => {
+        $scope.changeSorting = ({ sortKey, descending, secondary, secondaryDescending }: SortChange) => {
             selectionRange = undefined;
             $scope.$broadcast("library:reset-scroll");
-            $scope.filters.sort = sortKey;
-            $scope.filters.order = descending;
+            Object.assign($scope.filters, { sort: sortKey, order: descending, secondary, secondaryDescending });
             refreshTorrents();
         };
 
         function torrentSorter() {
-            const desc = $scope.filters.order;
+            const { sort, order, secondary, secondaryDescending } = $scope.filters;
             const columns = $rootScope.$server?.columns;
-            const column = columns?.find((value: any) => value.attribute === $scope.filters.sort)
-                || columns?.find((value: any) => value.attribute === "dateAdded");
-            if (!column) return () => 0;
-            const sort = column.attribute;
-            const sorter = column.sort;
-
-            const alphabeticalCompare = (left?: string, right?: string) => {
-                return (left || "").toLowerCase().localeCompare((right || "").toLowerCase());
+            const primary = columns?.find(column => column.attribute === sort) || columns?.find(column => column.attribute === "dateAdded");
+            const next = secondary ? columns?.find(column => column.attribute === secondary) : undefined;
+            if (!primary) return () => 0;
+            const compare = (column: ColumnProps, descending: boolean) => {
+                const { attribute, sort } = column;
+                const reverse = (sort === Column.ALPHABETICAL || sort === Column.NATURAL_NUMBER_ASC) === descending;
+                const missing = (value: unknown) => value == null || Number.isNaN(value) ||
+                    (typeof value === "number" && (value < 0 || (!value && (attribute === "eta" || attribute === "torrentQueueOrder"))));
+                return (a: any, b: any) => {
+                    const left = attribute === "statusMessage" ? a.manualStatusText?.() || a[attribute] : a[attribute];
+                    const right = attribute === "statusMessage" ? b.manualStatusText?.() || b[attribute] : b[attribute];
+                    const absent = Number(missing(left)) - Number(missing(right));
+                    if (absent || left === right) return absent;
+                    return sort(left, right) * (reverse ? -1 : 1);
+                };
             };
-
-            const compareProgressState = (a: any, b: any) => {
-                if (sort !== "percent" || a.percent !== b.percent) {
-                    return 0;
-                }
-
-                const stateCompare = alphabeticalCompare(a.statusText?.(), b.statusText?.());
-                if (stateCompare !== 0) {
-                    return stateCompare;
-                }
-
-                return alphabeticalCompare(a.decodedName || a.name, b.decodedName || b.name);
+            const first = compare(primary, order ?? true);
+            const second = next && compare(next, secondaryDescending);
+            return (a: Torrent, b: Torrent) => {
+                const result = first(a, b) || second?.(a, b);
+                if (result || primary.attribute !== "percent") return result || 0;
+                return Column.ALPHABETICAL(a.statusText?.(), b.statusText?.()) ||
+                    Column.ALPHABETICAL(a.decodedName || a.name, b.decodedName || b.name);
             };
-
-            const descSort = (a: any, b: any) => {
-                return sorter(a[sort], b[sort]) || compareProgressState(a, b);
-            };
-
-            const ascSort = (a: any, b: any) => {
-                return (sorter(a[sort], b[sort]) * (-1)) || compareProgressState(a, b);
-            };
-
-            if (desc) {
-                return descSort;
-            }
-            return ascSort;
         }
 
         function statusFilter(torrent: any, status: string) {
@@ -1304,27 +1425,27 @@ export class TorrentsPageController {
         }
 
         function searchLibrary(query?: string) {
-            if (!query) return allTorrents;
-            if (searchCache?.query !== query) {
-                const terms = query.normalize("NFC").toLowerCase().trim().split(/\s+/);
-                fuse.setCollection(allTorrents);
-                const ids = new Set(fuse.search(query).map(torrent => torrent.id));
-                const fields = new Map<string, string[]>();
-                for (const torrent of allTorrents) {
-                    const values = searchFields(torrent);
-                    fields.set(torrent.id, values);
-                    if (ids.has(torrent.id)) continue;
-                    const text = values.join(" ").normalize("NFC").toLowerCase();
-                    if (terms.every(term => text.includes(term))) ids.add(torrent.id);
-                }
-                searchCache = { query, ids: [...ids], fields };
-            }
-            return searchCache.ids.map(id => $scope.torrents[id]);
-        }
+            if (!query?.trim()) return allTorrents;
+            const predicate = compileLibraryQuery(query);
+            if (predicate) return allTorrents.filter(predicate);
 
-        function searchFields(torrent: Torrent & { trackerHost?: string; tracker?: string }) {
-            return [torrent.name, torrent.decodedName, torrent.hash, torrent.trackerHost || torrent.tracker || "",
-                torrent.savePath, torrent.statusText(), torrent.label];
+            if (!searchCache) {
+                searchCache = { fields: new Map(allTorrents.map(t => [t.id, searchFields(t)])), ids: new Map() };
+            }
+            const cached = searchCache.ids.get(query);
+            if (cached) return cached.map(id => $scope.torrents[id]);
+            const terms = query.normalize("NFC").toLowerCase().trim().split(/\s+/);
+            fuse.setCollection(allTorrents);
+            const ids = new Set(fuse.search(query).map(torrent => torrent.id));
+            for (const [id, values] of searchCache.fields) {
+                if (ids.has(id)) continue;
+                const text = values.join(" ").normalize("NFC").toLowerCase();
+                if (terms.every(term => text.includes(term))) ids.add(id);
+            }
+            // Keep a small cache of recently used text searches and pin previews.
+            if (searchCache.ids.size >= 16) searchCache.ids.delete(searchCache.ids.keys().next().value);
+            searchCache.ids.set(query, [...ids]);
+            return [...ids].map(id => $scope.torrents[id]);
         }
 
         function refreshForestFeature() {
@@ -1364,7 +1485,7 @@ export class TorrentsPageController {
 
         function refreshTorrents() {
             let torrents = searchLibrary($scope.filters.search).filter(torrentFilter());
-            if ($scope.filters.sort === "decodedName") {
+            if ($scope.filters.sort === "decodedName" && !$scope.filters.secondary) {
                 if (!nameOrder || nameOrder.descending !== $scope.filters.order) {
                     const sorted = [...allTorrents].sort(torrentSorter());
                     nameOrder = { descending: $scope.filters.order, ids: sorted.map(item => item.id),
@@ -1430,6 +1551,7 @@ export class TorrentsPageController {
             if ($rootScope.deckTheme === "ocean") $scope.oceanLibrary = summarizeOceanLibrary(allTorrents);
             if ($rootScope.deckTheme === "forest") refreshForestFeature();
             refreshTorrents();
+            if ($scope.commandPaletteOpen) $scope.$emit("library:updated");
         }
 
         function sampleTelemetry() {

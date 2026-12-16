@@ -1,4 +1,5 @@
-import { IFilterService, IScope, IWindowService } from "angular";
+import { IAugmentedJQuery, IFilterService, IScope, IWindowService } from "angular";
+import { scrollDetailsToTop } from "@renderer/app/lib/detail-pages";
 import {
   TorrentDetailsFileColumn,
   TorrentDetailsFileItem,
@@ -8,7 +9,7 @@ import { loadSortingState, SortChange, SortingOptions } from "@renderer/app/dire
 import { DEFAULT_TABLE_RESIZE_OPTIONS, TableResizeOptions } from "@renderer/app/lib/table-resize-options";
 import type { SettingsService } from "@renderer/app/services/settings";
 import type { ElectorrentRootScope } from "@renderer/app/types/root-scope";
-import type { BittorrentFilePriority } from "@shared/ipc-contract";
+import type { BittorrentFilePriority, FileCompletionFilter } from "@shared/ipc-contract";
 
 type TorrentDetailsFiles = TorrentDetailsPanelData["files"];
 const FILE_PAGE_SIZE = 100;
@@ -47,7 +48,7 @@ export interface TorrentDetailsFilesTabScope extends IScope {
 }
 
 export class TorrentDetailsFilesTabController {
-  static $inject = ["$scope", "$rootScope", "$filter", "$window", "settingsService"];
+  static $inject = ["$scope", "$rootScope", "$filter", "$window", "settingsService", "$element"];
 
   private readonly sortingOptions: SortingOptions = {
     defaultSortKey: "name",
@@ -63,15 +64,19 @@ export class TorrentDetailsFilesTabController {
   private torrentId?: string;
   private matchingFiles: TorrentDetailsFileItem[] = [];
   fileSearch = "";
-  fileFilter = "all";
+  fileFilter: "all" | "wanted" | "skipped" | FileCompletionFilter = "all";
   resultPriority = "";
   page = 1;
   pageCount = 1;
+  pageNumbers = [1];
+  continuedFolder = "";
+  priorityNotice = "";
+  stale = false;
   matchCount = 0;
   renameTarget?: TorrentDetailsFileRow;
   renameName = "";
   private renameServer?: string;
-  retryPriority?: { ids: Set<number>; priority: BittorrentFilePriority; torrentId: string; serverId: string };
+  retryPriority?: { ids: Set<number>; priority: BittorrentFilePriority; torrentId: string; serverId: string; completion?: FileCompletionFilter };
 
   constructor(
     public scope: TorrentDetailsFilesTabScope,
@@ -79,6 +84,7 @@ export class TorrentDetailsFilesTabController {
     private $filter: IFilterService,
     private $window: IWindowService,
     private settingsService: SettingsService,
+    private element: IAugmentedJQuery,
   ) {
     this.scope.files = { columns: [], items: [] };
     this.scope.sortedFiles = [];
@@ -125,6 +131,18 @@ export class TorrentDetailsFilesTabController {
 
   canChangeFilePriority() {
     return this.filePriorities().length > 0;
+  }
+
+  supportsCompletionFilter() {
+    return !!this.rootScope.$btclient?.features.completionFilteredPriorities;
+  }
+
+  private get completionFilter(): FileCompletionFilter | undefined {
+    return this.fileFilter === "complete" || this.fileFilter === "incomplete" ? this.fileFilter : undefined;
+  }
+
+  private matchesCompletion(file: TorrentDetailsFileItem, completion: FileCompletionFilter) {
+    return Number.isFinite(file.progress) && file.progress >= 0 && (file.progress >= 1) === (completion === "complete");
   }
 
   canRenameFiles() {
@@ -183,21 +201,20 @@ export class TorrentDetailsFilesTabController {
   };
 
   applyFileFilters() {
-    this.page = 1;
-    this.sortFiles();
+    this.priorityNotice = "";
+    this.goToPage(1);
   }
 
-  changePage(delta: number, event: MouseEvent) {
-    this.page = Math.max(1, Math.min(this.pageCount, this.page + delta));
+  goToPage(page: number) {
+    this.page = Math.max(1, Math.min(this.pageCount, page));
     this.sortFiles();
-    const viewport = (event.currentTarget as HTMLElement).closest(".torrent-details-files")?.querySelector(".torrent-details-files-content");
-    if (viewport) viewport.scrollTop = 0;
+    scrollDetailsToTop(this.element[0]);
   }
 
   applyResultPriority() {
     const priority = this.filePriorities().find(item => item.id === this.resultPriority);
     this.resultPriority = "";
-    if (priority) return this.updateFilePriority(this.matchingFiles, priority);
+    if (priority) return this.updateFilePriority(this.matchingFiles, priority, this.completionFilter);
   }
 
   isFolderExpanded(row: TorrentDetailsFileRow) {
@@ -251,7 +268,7 @@ export class TorrentDetailsFilesTabController {
   changeRowPriority(row: TorrentDetailsFileRow) {
     const priority = this.filePriorities().find((item) => item.id === row.data.priorityId);
     if (priority) {
-      return this.updateFilePriority(row.filesInSubtree, priority);
+      return this.updateFilePriority(row.filesInSubtree, priority, this.completionFilter);
     }
   }
 
@@ -277,7 +294,7 @@ export class TorrentDetailsFilesTabController {
       return 0;
     }
 
-    return Math.max(0, Math.min(100, progress * 100));
+    return progress >= 1 ? 100 : Math.min(99.9, progress * 100);
   }
 
   private sortFiles() {
@@ -290,7 +307,9 @@ export class TorrentDetailsFilesTabController {
     this.matchingFiles = terms.length || this.fileFilter !== "all" ? files.filter(file => {
       const path = (file.path || file.name || "").normalize("NFC").toLowerCase();
       const wanted = file.wanted !== false;
-      return (this.fileFilter === "all" || wanted === (this.fileFilter === "wanted")) && terms.every(term => path.includes(term));
+      const matches = this.completionFilter ? this.matchesCompletion(file, this.completionFilter)
+        : this.fileFilter === "all" || wanted === (this.fileFilter === "wanted");
+      return matches && terms.every(term => path.includes(term));
     }) : files;
     this.matchCount = this.matchingFiles.length;
     const rows: TorrentDetailsFileRow[] = [];
@@ -334,9 +353,12 @@ export class TorrentDetailsFilesTabController {
       Array.from(root.children.values()).sort(compareNodes).forEach(node => visit(node, 0));
     }
     this.pageCount = Math.max(1, Math.ceil(rows.length / FILE_PAGE_SIZE));
+    if (this.pageNumbers.length !== this.pageCount) this.pageNumbers = Array.from({ length: this.pageCount }, (_, index) => index + 1);
     this.page = Math.min(this.page, this.pageCount);
     const start = (this.page - 1) * FILE_PAGE_SIZE;
     this.scope.sortedFiles = rows.slice(start, start + FILE_PAGE_SIZE);
+    const first = this.scope.sortedFiles[0];
+    this.continuedFolder = first?.depth ? first.data.path.replace(/\\/g, "/").split("/").slice(0, -1).join("/") : "";
   }
 
   private buildFileTree(files: TorrentDetailsFileItem[]) {
@@ -395,7 +417,8 @@ export class TorrentDetailsFilesTabController {
       node.filesInSubtree = Array.from(node.children.values()).flatMap(aggregate);
       const totalSize = node.filesInSubtree.reduce((sum, file) => sum + (Number(file.size) || 0), 0);
       const weightedValue = (key: "progress" | "availability") => {
-        const values = node.filesInSubtree.filter((file) => Number.isFinite(Number(file[key])));
+        const values = node.filesInSubtree.filter((file) => Number.isFinite(Number(file[key])) && Number(file[key]) >= 0);
+        if (key === "progress" && values.length !== node.filesInSubtree.length) return -1;
         if (!values.length) {
           return undefined;
         }
@@ -455,10 +478,10 @@ export class TorrentDetailsFilesTabController {
     const pending = this.retryPriority;
     if (!pending || pending.torrentId !== this.scope.torrent?.id || pending.serverId !== this.rootScope.$server?.id) return;
     const files = this.scope.files.items.filter(file => pending.ids.has(file.index));
-    return this.updateFilePriority(files, pending.priority);
+    return this.updateFilePriority(files, pending.priority, pending.completion);
   }
 
-  private async updateFilePriority(files: TorrentDetailsFileItem[], priority: BittorrentFilePriority) {
+  private async updateFilePriority(files: TorrentDetailsFileItem[], priority: BittorrentFilePriority, completion?: FileCompletionFilter) {
     const client = this.rootScope.$btclient;
     const torrent = this.scope.torrent;
     if (!this.canChangeFilePriority() || !client || !torrent || this.scope.selectionUpdating || !files.length) {
@@ -466,7 +489,13 @@ export class TorrentDetailsFilesTabController {
     }
 
     const serverId = this.rootScope.$server?.id;
+    const current = () => !this.destroyed && this.scope.torrent?.id === torrent.id &&
+      this.rootScope.$server?.id === serverId && this.rootScope.$btclient === client;
+    const focused = this.element[0].ownerDocument.activeElement;
+    const rowKey = focused?.closest("[data-file-key]")?.getAttribute("data-file-key");
+    const restoreFocus = this.element[0].contains(focused) && !!focused?.closest(".torrent-details-file-priority, .torrent-matching-priority");
     this.retryPriority = undefined;
+    this.priorityNotice = "";
     const previous = files.map((file) => ({
       file,
       priority: file.priority,
@@ -485,10 +514,14 @@ export class TorrentDetailsFilesTabController {
     this.sortFiles();
 
     try {
-      await client.setTorrentFilePriority(torrent, files, priority);
+      const result = await client.setTorrentFilePriority(torrent, files, priority, completion);
+      if (!current()) return;
+      if (result && result.skipped) {
+        this.priorityNotice = `Skipped ${result.skipped} ${result.skipped === 1 ? "file" : "files"} outside the current completion filter.`;
+      }
       await this.load();
     } catch (err) {
-      if (this.destroyed || this.scope.torrent?.id !== torrent.id || this.rootScope.$server?.id !== serverId) return;
+      if (!current()) return;
       previous.forEach((entry) => {
         entry.file.priority = entry.priority;
         entry.file.priorityId = entry.priorityId;
@@ -500,18 +533,28 @@ export class TorrentDetailsFilesTabController {
       // client subsequently changes is not part of the next priority write.
       const requested = new Set(files.map(file => file.index));
       const refreshed = await this.load();
-      if (this.destroyed || this.scope.torrent?.id !== torrent.id || this.rootScope.$server?.id !== serverId) return;
+      if (!current()) return;
       if (!refreshed) return;
-      const current = this.scope.files.items.filter(file => requested.has(file.index));
-      const remaining = current.filter(file => this.priorityForFile(file)?.id !== priority.id);
+      const reported = this.scope.files.items.filter(file => requested.has(file.index));
+      const remaining = reported.filter(file => this.priorityForFile(file)?.id !== priority.id &&
+        (!completion || this.matchesCompletion(file, completion)));
       if (remaining.length) {
-        this.retryPriority = { ids: new Set(remaining.map(file => file.index)), priority, torrentId: torrent.id, serverId };
-      } else if (current.length === requested.size) {
+        this.retryPriority = { ids: new Set(remaining.map(file => file.index)), priority, torrentId: torrent.id, serverId, completion };
+      } else if (reported.length === requested.size && reported.every(file => this.priorityForFile(file)?.id === priority.id)) {
         this.scope.selectionError = null;
       }
     } finally {
       this.scope.selectionUpdating = false;
       this.scope.$evalAsync();
+      if (restoreFocus) this.$window.requestAnimationFrame(() => {
+        const panel = this.element[0];
+        const document = panel.ownerDocument;
+        if (!current() || document.activeElement !== document.body) return;
+        const row = Array.from(panel.querySelectorAll("[data-file-key]")).find(el => el.getAttribute("data-file-key") === rowKey);
+        const target = rowKey ? row?.querySelector<HTMLElement>(".torrent-details-file-priority")
+          : panel.querySelector<HTMLElement>(".torrent-matching-priority:enabled");
+        (target || panel.querySelector<HTMLElement>(".torrent-file-filter"))?.focus({ preventScroll: true });
+      });
     }
   }
 
@@ -533,6 +576,8 @@ export class TorrentDetailsFilesTabController {
       this.collapsedFolders.clear();
       this.fileSearch = "";
       this.fileFilter = "all";
+      this.priorityNotice = "";
+      this.stale = false;
       this.renameTarget = undefined;
       this.retryPriority = undefined;
       this.scope.selectionError = null;
@@ -553,11 +598,13 @@ export class TorrentDetailsFilesTabController {
         return;
       }
       this.scope.files = data || { columns: [], items: [] };
+      this.stale = false;
       this.scope.loaded = true;
       return true;
     } catch (err) {
-      if (requestId === this.requestId && this.scope.torrent?.id === torrent.id && !this.scope.loaded) {
-        this.scope.error = err && err.message ? err.message : "Failed to load torrent files";
+      if (requestId === this.requestId && this.scope.torrent?.id === torrent.id) {
+        if (this.scope.loaded) this.stale = true;
+        else this.scope.error = err && err.message ? err.message : "Failed to load torrent files";
       }
     } finally {
       if (requestId === this.requestId && this.scope.torrent?.id === torrent.id) {

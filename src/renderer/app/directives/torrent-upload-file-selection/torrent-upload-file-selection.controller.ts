@@ -26,6 +26,8 @@ export class TorrentUploadFileSelectionController {
     query = ""
     page = 1
     pageCount = 1
+    pages = [1]
+    parentPath = ""
     matchingFiles: UploadFileTreeNode[] = []
     selectedMatches = 0
     private fileTree: UploadFileTreeNode[] = []
@@ -56,16 +58,18 @@ export class TorrentUploadFileSelectionController {
         this.updateVisibleFiles()
     }
 
-    changePage(delta: number, event: MouseEvent) {
+    changePage(delta: number, event?: MouseEvent) {
         this.page = Math.max(1, Math.min(this.pageCount, this.page + delta))
         this.updateVisibleFiles()
-        const viewport = (event.currentTarget as HTMLElement).closest("torrent-upload-file-selection")?.querySelector(".upload-files-scroll")
+        const viewport = (event?.currentTarget as HTMLElement | undefined)?.closest("torrent-upload-file-selection")?.querySelector(".upload-files-scroll") ?? document.querySelector("#uploadTorrentModal .upload-files-scroll")
         if (viewport) viewport.scrollTop = 0
     }
 
     private refreshFiles() {
         this.fileTree = this.buildFileTree(this.scope.files || [])
         this.fileNodes = this.flattenFileTree(this.fileTree).filter(node => node.fileIndex !== undefined)
+        const saved = new Map(this.scope.initialSelection?.map(file => [file.index, file.wanted]))
+        for (const node of this.fileNodes) node.selected = saved.get(node.fileIndex!) ?? true
         this.totalFiles = this.fileNodes.length
         this.query = ""
         this.searchFiles()
@@ -81,9 +85,12 @@ export class TorrentUploadFileSelectionController {
         this.selectedMatches = this.matchingFiles.filter(node => node.selected).length
         const rows = terms.length ? this.matchingFiles : this.flattenFileTree(this.fileTree)
         this.pageCount = Math.max(1, Math.ceil(rows.length / FILE_PAGE_SIZE))
+        if (this.pages.length !== this.pageCount) this.pages = Array.from({ length: this.pageCount }, (_, i) => i + 1)
         this.page = Math.min(this.page, this.pageCount)
         const start = (this.page - 1) * FILE_PAGE_SIZE
         this.visibleFileTree = rows.slice(start, start + FILE_PAGE_SIZE)
+        const first = this.visibleFileTree[0]
+        this.parentPath = start && !terms.length && first?.level ? first.path.slice(0, -first.name.length) : ""
     }
 
     private buildFileTree(files: TorrentMetadataFile[]) {

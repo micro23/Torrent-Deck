@@ -1,9 +1,18 @@
 <h1>Layout</h1>
 
-<div class="ui small buttons" ng-if="ctl.server.defaultColumns">
-    <button type="button" class="ui button" ng-disabled="ctl.canUndo()" ng-click="ctl.resetColumns()">Reset columns</button>
-    <button type="button" class="ui button" ng-if="ctl.canUndo()" ng-click="ctl.undoReset()">Undo reset</button>
+<div class="column-presets" role="group" aria-label="Column presets" ng-if="ctl.server.columns">
+    <button type="button" ng-repeat="preset in ctl.presets track by preset.label"
+        ng-attr-aria-pressed="{{ctl.isPreset(preset)}}" ng-click="ctl.applyPreset(preset)">{{preset.label}}</button>
+    <button type="button" ng-if="ctl.server.defaultColumns" ng-click="ctl.resetColumns()">Reset columns</button>
+    <button type="button" ng-if="ctl.canUndo()" ng-click="ctl.undoReset()">{{ctl.draft.resetWidths ? 'Undo reset' : 'Undo preset'}}</button>
 </div>
+
+<label class="tracker-icon-option">
+    <input type="checkbox" ng-model="ctl.draft.fetchTrackerIcons" aria-label="Fetch tracker icons" aria-describedby="tracker-icon-notice">
+    <span><strong>Fetch tracker icons</strong>
+        <small id="tracker-icon-notice">Use initials by default. Enabling icons contacts tracker sites directly over HTTPS and reveals your IP address to them.</small>
+    </span>
+</label>
 
 <table class="ui very basic unstackable table">
     <thead>

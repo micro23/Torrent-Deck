@@ -1,0 +1,104 @@
+// Keep the library, action toolbar and footer mounted while hiding the dashboard.
+html[data-theme][data-theme] body #page-torrents {
+    .deck-overview .terminal-session-actions .toggle-dashboard {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 25px;
+        min-height: 24px;
+        padding-inline: 5px;
+        cursor: pointer;
+        svg { width: 15px; height: 15px; flex-shrink: 0; }
+        &[aria-pressed="true"] { box-shadow: inset 0 0 0 1px currentColor; color: var(--cyan); }
+    }
+
+    &.compact-dashboard .main-panel {
+        > .dh-overview, > ocean-instruments, > .midnight-observations,
+        > .deck-overview > :not(.deck-control-strip),
+        .dh-switches > [aria-label="Stats placement"] { display: none !important; }
+        > .deck-overview {
+            padding-block: 6px !important;
+            min-height: 0 !important;
+            height: auto !important;
+            &::before, &::after { display: none !important; }
+            .deck-control-strip {
+                position: relative !important;
+                inset: auto !important;
+                margin: 0 !important;
+                height: auto !important;
+                width: 100% !important;
+            }
+        }
+        > .main-content {
+            min-height: 0 !important;
+            max-height: none !important;
+            flex: 1 1 auto !important;
+        }
+    }
+}
+html[data-theme="ocean"][data-theme] body #page-torrents.compact-dashboard .main-panel {
+    grid-template-columns: minmax(0, 1fr);
+}
+html[data-theme="terminal"] body #page-torrents .toggle-dashboard { color: var(--text); }
+html[data-theme="sunset"] body #page-torrents #torrentTable.fit-columns .table-state-badge {
+    font-family: Arial, "Liberation Sans", sans-serif !important;
+    white-space: nowrap;
+}
+html[data-theme="darkhand"][data-theme] body #page-torrents {
+    .deck-progress .deck-progress-value { color: #fff !important; }
+    .dh-chart-legend {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 4px 14px;
+        margin-block: 5px;
+        span::before { content: ""; display: inline-block; width: 15px; margin-right: 5px; vertical-align: middle; }
+    }
+    .dh-scale { flex-wrap: wrap; }
+    .dh-inspector {
+        position: relative;
+        cursor: crosshair;
+        svg { pointer-events: none; }
+    }
+    .dh-cursor {
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        width: 1px;
+        pointer-events: none;
+        i { position: absolute; width: 9px; height: 9px; transform: translate(-45%, -50%); }
+    }
+}
+
+// The sidebar and library must change width in the same frame. A width
+// transition can leave the old horizontal navigation over the new toolbar.
+html[data-theme] body #page-torrents > :is(torrent-sidebar, .main-panel) {
+    transition-property: none;
+}
+html[data-theme] body #page-torrents .deck-control-strip .deck-toolbar-right .actions.right {
+    width: auto;
+    min-width: 0;
+}
+@media (max-width: 900px) {
+    html[data-theme="darkhand"] body #page-torrents .deck-control-strip .deck-toolbar-right {
+        .actions.right { flex: 0 0 auto; }
+        .dh-switches { min-width: 0; }
+    }
+}
+
+// At laptop widths, give the two groups their actual button widths before
+// allocating the remaining space to search. The label menu must never cover Pause all.
+@media (min-width: 901px) {
+    html[data-theme]:not([data-theme="terminal"])[data-theme] body #page-torrents .deck-overview .deck-control-strip {
+        grid-template-columns: minmax(max-content, 1fr) minmax(0, 34%) minmax(max-content, 1fr);
+        .deck-toolbar-left .actions.left { flex: 0 0 auto; }
+        .deck-toolbar-search { min-width: 0; }
+    }
+}
+@media (min-width: 901px) and (max-width: 1150px) {
+    html[data-theme] body #page-torrents .deck-toolbar-left .torrent-action-button {
+        .torrent-action-label { display: none !important; }
+        .icon { margin: 0 !important; }
+    }
+}

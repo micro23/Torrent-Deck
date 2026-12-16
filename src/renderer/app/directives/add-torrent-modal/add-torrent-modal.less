@@ -23,3 +23,19 @@
         padding-block: .7rem;
     }
 }
+
+#uploadTorrentModal {
+    .upload-review-list { display: flex; align-items: center; gap: 1em; margin-bottom: .75em; }
+    .upload-review-list select, .torrent-file-pages select {
+        min-width: 0;
+        padding: .4em .6em;
+        color: var(--text);
+        background: var(--surface-2);
+        border: 1px solid var(--line-strong);
+        border-radius: 4px;
+    }
+    .upload-review-list select { flex: 1; }
+    .upload-parent-path { overflow-wrap: anywhere; font-weight: 600; }
+    .upload-retry { margin-block: .75em; padding: .6em; border-inline-start: 3px solid var(--amber, currentColor); }
+    .upload-retry input { vertical-align: middle; accent-color: var(--cyan); }
+}

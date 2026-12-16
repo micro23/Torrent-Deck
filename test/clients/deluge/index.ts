@@ -6,6 +6,7 @@ const baseFeatures = {
   labels: true,
   uploadFileSelection: true,
   renameTorrentEntries: true,
+  completionFilteredPriorities: true,
   filePriorities: [
     { id: "skip", label: "Skip", value: 0, wanted: false },
     { id: "normal", label: "Normal", value: 1, wanted: true },

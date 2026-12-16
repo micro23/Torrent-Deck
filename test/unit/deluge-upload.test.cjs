@@ -78,6 +78,37 @@ test('Deluge reports a failed member of a multi-torrent removal', async () => {
   assert.equal(calls.length, 2)
 })
 
+test('Deluge priority writes recheck completion and preserve changed, unknown and unselected files', async () => {
+  for (const [filter, expected] of [['incomplete', [0, 1, 7, 4]], ['complete', [4, 0, 7, 4]]]) {
+    const { api, calls } = runtime(null, null, ({ method, params }) => {
+      if (method === 'core.set_torrent_options') return { result: null }
+      return { result: params[1].includes('file_progress')
+        ? { files: [{}, {}, {}, {}], file_progress: [0.9999, 1, null, 0.5], file_priorities: [4, 1, 7, 4] }
+        : { file_priorities: expected } }
+    })
+    assert.equal((await api.setTorrentFilePriority('hash', [0, 1, 2], 'skip', filter)).skipped, 2)
+    assert.deepEqual(calls.map(call => call.body.method), ['core.get_torrent_status', 'core.set_torrent_options', 'core.get_torrent_status'])
+    assert.deepEqual(Array.from(calls[1].body.params[1].file_priorities), expected)
+  }
+})
+
+test('Deluge does not send a priority write when every reviewed file has left the filter', async () => {
+  for (const file_progress of [[1], [], undefined]) {
+    const { api, calls } = runtime({ files: [{}], file_priorities: [4], file_progress })
+    assert.equal((await api.setTorrentFilePriority('hash', [0], 'skip', 'incomplete')).skipped, 1)
+    assert.equal(calls.length, 1)
+  }
+})
+
+test('Deluge rejects negative queue acknowledgements before the UI reports a new position', async () => {
+  for (const action of ['queueUp', 'queueTop', 'queueDown', 'queueBottom']) {
+    const { api, calls } = runtime(false)
+    await assert.rejects(api[action](['hash']), /declined/)
+    assert.equal(calls.length, 1)
+    assert.deepEqual(Array.from(calls[0].body.params[0]), ['hash'])
+  }
+})
+
 test('Deluge reads first/last-piece status separately from the write option name', async () => {
   for (const value of [true, false]) {
     const { api, calls } = runtime({ prioritize_first_last: value, prioritize_first_last_pieces: !value })
@@ -192,6 +223,47 @@ test('failed add keeps the queued file and shows its error for retry', async () 
   assert.equal(scope.torrents[0], file)
   assert.equal(controller.uploadError, 'Deluge rejected the torrent')
   assert.equal(controller.isLoading, false)
+})
+
+test('an interrupted reply requires review, preserves choices across items and blocks duplicate retries', async () => {
+  const { AddTorrentModalController } = load('src/renderer/app/directives/add-torrent-modal/add-torrent-modal.controller.ts', {})
+  const file = { type: 'file', data: new Uint8Array([1]), metadata: { infoHash: 'abc' } }
+  const next = { type: 'link', uri: 'magnet:second' }
+  let attempts = 0
+  const scope = { torrents: [file, next], $watch() {}, $applyAsync() {},
+    uploadTorrentAction: async () => { if (++attempts === 1) throw Error('Disconnected') } }
+  const controller = new AddTorrentModalController(scope, {})
+  controller.onShow()
+  controller.updateFileSelection([{ index: 0, wanted: true }, { index: 1, wanted: false }])
+  await controller.uploadCurrentTorrent()
+  controller.reviewItem = next
+  controller.reviewSelected()
+  assert.equal(controller.canSubmit(), true)
+  assert.equal(controller.uploadOptions.fileSelection, undefined)
+  controller.reviewItem = file
+  controller.reviewSelected()
+  assert.equal(controller.uploadOptions.fileSelection[1].wanted, false)
+  assert.equal(controller.uploadError, 'Disconnected')
+  await controller.uploadCurrentTorrent()
+  assert.equal(attempts, 1)
+  controller.retryApproved = true
+  scope.library = { id: { hash: 'ABC' } }
+  await controller.uploadCurrentTorrent()
+  assert.equal(attempts, 1)
+  scope.library = {}
+  await controller.uploadCurrentTorrent()
+  assert.equal(attempts, 2)
+  assert.deepEqual(scope.torrents, [next])
+})
+
+test('speed chart inspection snaps to a real sample across gaps', () => {
+  const { nearestSpeedPoint, speedPlot } = require('../../src/renderer/app/directives/torrents-page/speed-history.ts')
+  const points = speedPlot([[1000, 100, 0], [59000, 0, 5, 1]], 60000, 1).points
+  assert.equal(nearestSpeedPoint([], 0), -1)
+  assert.equal(nearestSpeedPoint(points, 0), 0)
+  assert.equal(nearestSpeedPoint(points, 29000), 0)
+  assert.equal(nearestSpeedPoint(points, 31000), 1)
+  assert.equal(nearestSpeedPoint(points, 61000), 1)
 })
 
 test('Deluge normalizes base32 hybrid magnets and preserves tracker parameters', async () => {

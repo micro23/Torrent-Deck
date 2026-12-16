@@ -19,6 +19,11 @@ describe("WebUI dashboard alignment", function () {
         window.setSize(width, height)
       }, width, height)
       await $(".dh-overview").waitForDisplayed()
+      const actions = await visibleBounds("#torrent-action-header")
+      const session = await visibleBounds(".session-quick-actions")
+      const search = await visibleBounds(".deck-toolbar-search input")
+      assert.isAtMost(actions.x + actions.width, session.x + 1, "selected and session actions stay separate")
+      assert.isAtMost(session.x + session.width, search.x + 1, "search clears the action buttons")
       const rail = await visibleBounds(".status-bar")
       const overview = await visibleBounds(".dh-overview")
       const note = await visibleBounds(".dh-history-note")
@@ -42,6 +47,20 @@ describe("WebUI dashboard alignment", function () {
     assert.match(caption, /^\d+ ↓ · \d+ ↑$/)
   })
 
+  it("inspects recorded speeds by pointer and keyboard and restores the live legend", async function () {
+    const slider = ".dh-inspector[tabindex='0']"
+    await clickVisibleElement(slider)
+    await $(".dh-cursor").waitForDisplayed()
+    await browser.keys("Home")
+    await eventually(() => $(slider).getAttribute("aria-valuenow")).equals("1")
+    assert.include(await $(slider).getAttribute("aria-valuetext"), "download")
+    await browser.keys("End")
+    await eventually(() => $(slider).getAttribute("aria-valuenow")).equals(await $(slider).getAttribute("aria-valuemax"))
+    await browser.keys("Escape")
+    await $(".dh-cursor").waitForDisplayed({ reverse: true })
+    assert.equal(await $(".dh-scale strong").getText(), "Live")
+  })
+
   it("keeps search and torrent rows reachable across the core themes in a compact window", async function () {
     this.timeout(90_000)
     const file = await createTorrentFile(getTestFixture().tracker, {
@@ -58,6 +77,10 @@ describe("WebUI dashboard alignment", function () {
       await page.setViewport({ width: 620, height: 490, deviceScaleFactor: 1 })
       for (const theme of ["darkhand", "terminal", "matrix", "dark", "light", "ocean", "forest", "sunset"]) {
         await eventually(() => $("html").getAttribute("data-theme")).equals(theme)
+        await clickVisibleElement("[data-role='toggle-dashboard']")
+        await $("#page-torrents.compact-dashboard").waitForExist()
+        await clickVisibleElement("[data-role='toggle-dashboard']")
+        await $("#page-torrents.compact-dashboard").waitForExist({ reverse: true })
         const search = ".deck-toolbar-search input"
         await clickVisibleElement(search)
         assert.isTrue(await $(search).isFocused(), theme)

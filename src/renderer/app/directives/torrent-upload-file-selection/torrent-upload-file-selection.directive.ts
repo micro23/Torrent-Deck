@@ -5,6 +5,7 @@ import html from "./torrent-upload-file-selection.template.html";
 
 export interface TorrentUploadFileSelectionScope extends IScope {
     files?: TorrentMetadataFile[]
+    initialSelection?: BittorrentFileSelection[]
     onSelectionChange: (locals: { selection?: BittorrentFileSelection[] }) => void
 }
 
@@ -13,6 +14,7 @@ export class TorrentUploadFileSelectionDirective implements IDirective {
     restrict = "E"
     scope = {
         files: "<",
+        initialSelection: "<",
         onSelectionChange: "&",
     }
     controller = TorrentUploadFileSelectionController

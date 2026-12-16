@@ -1,6 +1,7 @@
 import { CLIENT_METADATA } from "./client-metadata"
 import type { AppSettings, EditCommand, MenuAction, StoredServerConfig, Unsubscribe, WindowCommand } from "./ipc-contract"
 import type { TorrentActionItem } from "./torrent-actions"
+import { queueDisabledReason, queueLabel, type QueueSelection } from "./queue-position"
 
 export type TitleMenuPlatform = "darwin" | "linux" | "win32"
 
@@ -52,6 +53,7 @@ export interface TitleMenuState {
         activeClientId: string | null
         isConnected: boolean
         selectedTorrentCount: number
+        queue?: QueueSelection
         actions: TorrentActionItem[]
     }
 }
@@ -65,15 +67,16 @@ export interface TitleMenuSources {
 
 const separator = (): TitleMenuItem => ({ type: "separator" })
 
-function toTitleTorrentAction(item: TorrentActionItem, hasSelection: boolean): TitleMenuItem {
-    const submenu = item.menu?.map((child) => toTitleTorrentAction(child, hasSelection))
+function toTitleTorrentAction(item: TorrentActionItem, hasSelection: boolean, queue?: QueueSelection): TitleMenuItem {
+    const submenu = item.menu?.map((child) => toTitleTorrentAction(child, hasSelection, queue))
 
     return {
-        label: item.label,
+        label: queueLabel(item.label, item.queueDirection, queue),
         accelerator: item.accelerator,
         enabled: submenu
             ? submenu.some((child) => child.visible !== false && child.enabled !== false)
-            : hasSelection || item.requiresTorrentSelection === false,
+            : item.queueDirection ? hasSelection && !queueDisabledReason(item.queueDirection, queue)
+                : hasSelection || item.requiresTorrentSelection === false,
         action: item.menu ? undefined : { type: "torrent-action", action: item },
         submenu,
     }
@@ -139,7 +142,7 @@ export function deriveTitleMenu(state: TitleMenuState): TitleMenuItem[] {
     ]
 
     const actionItems = session.actions.length > 0
-        ? session.actions.map((item) => toTitleTorrentAction(item, hasSelection))
+        ? session.actions.map((item) => toTitleTorrentAction(item, hasSelection, session.queue))
         : [{ label: "No actions available", enabled: false }]
 
     const viewItems: TitleMenuItem[] = [

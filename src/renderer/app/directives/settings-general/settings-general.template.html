@@ -40,6 +40,8 @@
         </div>
         <div class="content deck-theme-gallery" aria-label="Deck themes">
             <nav class="deck-theme-jump" aria-label="Theme collections">
+                <button type="button" ng-if="ctl.settings.ui.theme && ctl.settings.ui.theme !== 'system'"
+                    data-role="jump-to-selected-theme" ng-click="ctl.jumpToSelected($event)">Selected theme</button>
                 <button type="button" ng-repeat="category in ctl.visibleThemeCategories() track by category.id"
                     ng-click="ctl.jumpToCategory($event, category.id)"
                     ng-attr-aria-controls="deck-theme-{{category.id}}">

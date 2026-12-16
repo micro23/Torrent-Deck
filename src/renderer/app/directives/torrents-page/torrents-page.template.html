@@ -1,4 +1,4 @@
-<div id="page-torrents" class="wrapper" ng-class="{ 'is-sidebar-collapsed': settings.ui.sidebarCollapsed, 'dh-stats-above': $root.deckLayout.stats === 'above', 'dh-details-right': $root.deckLayout.details === 'right' }">
+<div id="page-torrents" class="wrapper" ng-class="{ 'compact-dashboard': $root.compactDashboard, 'is-sidebar-collapsed': settings.ui.sidebarCollapsed, 'dh-stats-above': $root.deckLayout.stats === 'above', 'dh-details-right': $root.deckLayout.details === 'right' }">
     <div ng-if="connectionLost" class="popup animated">
         <div class="content">
             <h2 class="ui center aligned icon header">
@@ -39,7 +39,7 @@
                     <h2><button type="button" ng-click="openTorrentDetails(forestFeatured)" title="{{ forestFeatured.name }}">{{ forestFeatured.name }}</button></h2>
                     <div class="forest-feature-progress" ng-if="forestFeatured.percent >= 0">
                         <progress ng-attr-value="{{ forestFeatured.percent / 10 }}" max="100" aria-label="Transfer progress"></progress>
-                        <span>{{ forestFeatured.percent / 10 | number:1 }}% complete</span>
+                        <span>{{ forestFeatured.getPercentStr() }} complete</span>
                     </div>
                 </div>
             </forest-artwork>
@@ -111,6 +111,13 @@
                     <div class="terminal-session-actions session-quick-actions">
                         <button type="button" ng-click="doAllAction('stop')">[ Pause all ]</button>
                         <button type="button" ng-click="doAllAction('resume')">[ Resume all ]</button>
+                        <button type="button" class="toggle-dashboard" data-role="toggle-dashboard" ng-click="toggleDashboard()"
+                            ng-attr-aria-pressed="{{$root.compactDashboard}}" aria-label="Compact dashboard"
+                            ng-attr-title="{{$root.compactDashboard ? 'Restore dashboard' : 'Compact dashboard'}}">
+                            <svg aria-hidden="true" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4">
+                                <rect x="1.5" y="2" width="13" height="12" rx="1.5"/><path d="M2 7h12M8 2v5"/>
+                            </svg>
+                        </button>
                         <button type="button" data-role="theme-picker" ng-click="$emit('show:theme-picker')" aria-label="Open theme picker" title="Open theme picker (keyboard T cycles themes)">[ T ]</button>
                     </div>
                 </div>
@@ -123,6 +130,7 @@
                                 type="search"
                                 name="query"
                                 aria-label="Search torrents by name, info hash, tracker, state, label, or download folder"
+                                title="Search names or combine filters such as state:downloading eta:&lt;15m. Ctrl or ⌘ K opens more filters and pinned searches."
                                 ng-keydown="navigateFromSearch($event)"
                                 aria-controls="torrentTable"
                                 placeholder="Search torrents..."
@@ -194,12 +202,13 @@
                     class="ui single line unstackable selectable torrent resize table"
                 >
                     <thead>
-                        <tr sorting mode="$server.id" on-sort-change="changeSorting($event)">
+                        <tr sorting mode="$server.id" library-columns="$server.columns" on-sort-change="changeSorting($event)">
                             <th
                                 ng-repeat="col in $server.columns | filter:{enabled: true} track by col.name"
                                 rz-col="col.attribute"
                                 ng-attr-data-col="{{col.attribute}}"
-                                ng-attr-title="{{::col.name}}"
+                                tabindex="0"
+                                ng-attr-title="{{::col.name}} · Shift-click to set or clear the second sort"
                                 ng-attr-aria-label="{{::col.name}}"
                                 sort-header
                                 sort-key="col.attribute"
@@ -271,8 +280,25 @@
             <section class="dh-chart" aria-label="Transfer speed history">
                 <header><strong>Transfer speed</strong><select aria-label="Speed chart range" ng-model="deckChart.minutes" ng-change="updateDeckChart(deckChart.minutes)" ng-options="range.minutes as range.label for range in [{minutes:1,label:'Last minute'},{minutes:5,label:'Last 5 minutes'},{minutes:60,label:'Last hour'},{minutes:720,label:'Last 12 hours'},{minutes:1440,label:'Last day'},{minutes:43200,label:'Last 30 days'},{minutes:129600,label:'Last 90 days'}]"></select>
                 <details><summary>Custom</summary><form ng-submit="updateDeckChart(deckChart.customMinutes)"><label>Minutes (up to 90 days)<input type="number" min="1" max="129600" step="1" ng-model="deckChart.customMinutes" required></label><button type="submit">Apply</button></form></details></header>
-                <div class="dh-chart-legend"><span>● Download <b>{{totalDownloadSpeed | speed}}</b></span><span>● Upload <b>{{totalUploadSpeed | speed}}</b></span></div>
-                <div class="dh-plot"><span>{{deckChartMax | speed}}</span><svg viewBox="0 0 700 125" preserveAspectRatio="none" role="img" aria-label="Transfer speeds; gaps indicate missing samples"><path d="M0 10H700M0 60H700M0 110H700" stroke="#262c37" stroke-dasharray="2 5" fill="none"></path><path stroke-linecap="round" ng-attr-d="{{deckHistoryPaths[0]}}" fill="none" stroke="#3ecf8e" stroke-width="1.8" vector-effect="non-scaling-stroke"></path><path stroke-linecap="round" ng-attr-d="{{deckHistoryPaths[1]}}" fill="none" stroke="#5b9dff" stroke-width="1.8" vector-effect="non-scaling-stroke"></path></svg><div class="dh-axis"><span ng-repeat="label in deckChartLabels track by $index">{{label}}</span></div></div>
+                <div class="dh-chart-legend">
+                    <span>Download <b>{{(inspected ? inspected.download : totalDownloadSpeed) | speed}}</b></span>
+                    <span>Upload <b>{{(inspected ? inspected.upload : totalUploadSpeed) | speed}}</b></span>
+                </div>
+                <div class="dh-plot">
+                    <div class="dh-scale"><span>{{deckChartMax | speed}}</span><strong>{{inspected ? inspected.label : (sampleCount ? 'Live' : 'Waiting for samples')}}</strong></div>
+                    <div class="dh-inspector" role="slider" aria-label="Inspect transfer speed history"
+                        ng-attr-tabindex="{{sampleCount ? 0 : -1}}" ng-attr-aria-disabled="{{!sampleCount}}"
+                        aria-valuemin="1" ng-attr-aria-valuemax="{{sampleCount || 1}}" ng-attr-aria-valuenow="{{inspected ? inspected.index + 1 : sampleCount || 1}}"
+                        ng-attr-aria-valuetext="{{inspected ? inspected.label + ', download ' + (inspected.download | speed) + ', upload ' + (inspected.upload | speed) : 'Live transfer speeds'}}"
+                        ng-keydown="chartKey($event)" ng-focus="inspectChart()" ng-mousemove="inspectChart($event)" ng-click="inspectChart($event)"
+                        ng-mouseleave="inspected = null" ng-blur="inspected = null">
+                        <svg viewBox="0 0 700 125" preserveAspectRatio="none" role="img" aria-label="Transfer speeds; gaps indicate missing samples"><path d="M0 10H700M0 60H700M0 110H700" stroke="#262c37" stroke-dasharray="2 5" fill="none"></path><path stroke-linecap="round" ng-attr-d="{{deckHistoryPaths[0]}}" fill="none" stroke="#3ecf8e" stroke-width="1.8" vector-effect="non-scaling-stroke"></path><path stroke-linecap="round" ng-attr-d="{{deckHistoryPaths[1]}}" fill="none" stroke="#5b9dff" stroke-dasharray="5 3" stroke-width="1.8" vector-effect="non-scaling-stroke"></path></svg>
+                        <div class="dh-cursor" ng-if="inspected" ng-style="{left: inspected.x + '%'}" aria-hidden="true">
+                            <i ng-style="{top: inspected.downY + '%'}"></i><i ng-style="{top: inspected.upY + '%'}"></i>
+                        </div>
+                    </div>
+                    <div class="dh-axis"><span ng-repeat="label in deckChartLabels track by $index">{{label}}</span></div>
+                </div>
                 <small class="dh-history-note">{{usingDaemonHistory ? 'Daemon history · recorded while Torrent-Deck is closed' : 'Recorded while Torrent-Deck is open · saved per server'}}{{daemonHistoryStale ? ' · retrying history' : ''}}{{connectionLost ? ' · connection interrupted' : ''}}</small>
             </section>
         </div>
@@ -323,7 +349,12 @@
         </section>
         <torrent-details-panel></torrent-details-panel>
         <nav class="torrent-selection-menu" data-role="torrent-selection-menu" aria-label="Selected torrent actions" ng-if="!noneSelected()">
-            <span class="torrent-selection-count">{{selectedCount()}} selected</span>
+            <div class="selection-summary">
+                <span class="torrent-selection-count">{{selectedCount()}} selected</span>
+                <span data-role="selection-size" title="Total selected size">{{selectionTotals.size == null ? '—' : (selectionTotals.size | bytes)}}</span>
+                <span data-role="selection-down" title="Selected download speed">↓ {{selectionTotals.down == null ? '—' : (selectionTotals.down | speed)}}</span>
+                <span data-role="selection-up" title="Selected upload speed">↑ {{selectionTotals.up == null ? '—' : (selectionTotals.up | speed)}}</span>
+            </div>
             <div action-header actions="$btclient.actionHeader" labels="labels" enabled="noneSelected()" click="doAction"></div>
             <button type="button" class="ui button" data-role="selection-remove" ng-click="removeSelected()">Remove</button>
         </nav>
@@ -420,6 +451,7 @@
 
     <add-torrent-modal
         torrents="pendingTorrentFiles"
+        library="torrents"
         labels="labels"
         upload-torrent-action="uploadTorrent"
         upload-torrent-url-action="uploadTorrentURL">

@@ -111,6 +111,38 @@ test('torrent dispatch only calls supported controls or menu actions', async () 
   await assert.rejects(manager.invokeAction(sender, { action: 'getSnapshot' }), /Unsupported bittorrent action/)
 })
 
+test('Deluge Actions reflects the current queue position even when the selection count stays the same', async () => {
+  const { deriveTitleMenu } = loadModule('src/shared/title-menu.ts', {
+    './client-metadata': { CLIENT_METADATA: {} },
+    './queue-position': require('../../src/shared/queue-position.ts'),
+  })
+  const actions = ['up', 'top', 'down', 'bottom'].map(queueDirection => ({ label: queueDirection, queueDirection }))
+  const manager = loadManager([{ actions, connect: async () => connection }])
+  await manager.connect(sender, profile('queue'))
+  const menu = queue => {
+    manager.setSelectedTorrents(sender, ['file'], queue)
+    return deriveTitleMenu({ session: manager.getSessionState(sender), settings: { servers: [] }, platform: 'darwin' })
+      .find(item => item.id === 'actions').submenu
+  }
+  assert.equal(menu(1)[0].label, 'up (#1)')
+  assert.deepEqual(Array.from(menu(1), item => item.enabled), [false, false, true, true])
+  assert.equal(menu(3).every(item => item.enabled), true)
+  assert.equal(menu('outside').every(item => !item.enabled), true)
+})
+
+test('Deluge completion conditions pass through IPC only when the current runtime can verify them', async () => {
+  const calls = []
+  const runtime = { actions: [], connect: async () => connection, setTorrentFilePriority: (...args) => calls.push(args) }
+  const manager = loadManager([runtime])
+  await manager.connect(sender, profile('deluge'))
+  const request = { id: 'file', fileIndexes: [1], priorityId: 'high', completion: 'incomplete' }
+  await assert.rejects(manager.setTorrentFilePriority(sender, request), /cannot verify/)
+  runtime.completionFilteredPriorities = true
+  await assert.rejects(manager.setTorrentFilePriority(sender, { ...request, completion: 'bogus' }), /Unknown file/)
+  await manager.setTorrentFilePriority(sender, request)
+  assert.deepEqual(calls, [['file', [1], 'high', 'incomplete']])
+})
+
 test('toolbar Stop and the ratio-limit property refresh reach the µTorrent action transport', async () => {
   const { UtorrentRuntime } = loadModule('src/main/lib/bittorrent/clients/utorrent.ts', {
     '@main/lib/bittorrent/helpers': {},

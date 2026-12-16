@@ -35,10 +35,45 @@
                     <button type="button" ng-if="!palette.query || 'open preferences'.includes(palette.query.toLowerCase())" data-command="preferences" ng-click="runCommand('preferences')"><i class="cog icon"></i><span>Open Preferences</span></button>
                     <button type="button" ng-if="!palette.query || 'refresh torrents'.includes(palette.query.toLowerCase())" data-command="refresh" ng-click="runCommand('refresh')"><i class="refresh icon"></i><span>Refresh torrents</span></button>
                     <button type="button" ng-if="!palette.query || 'focus search'.includes(palette.query.toLowerCase())" data-command="search" ng-click="runCommand('search')"><i class="search icon"></i><span>Focus search</span><kbd>/</kbd></button>
+                    <button type="button" ng-if="currentPage() === 'torrents' && matchesCommand($root.compactDashboard ? 'Restore dashboard' : 'Compact dashboard')"
+                        data-command="dashboard" ng-click="runCommand('dashboard')"><i class="columns icon"></i><span>{{$root.compactDashboard ? 'Restore dashboard' : 'Compact dashboard'}}</span></button>
+                    <button type="button" ng-if="palette.pinnable && matchesCommand('pin current search')" data-command="pin" ng-click="changePin(palette.pinnable)">
+                        <i class="pin icon"></i><span>Pin current search on this device<small>{{palette.pinnable}}</small></span>
+                    </button>
+                    <div class="deck-pinned" ng-repeat="pin in palette.pins track by pin.query">
+                        <button type="button" data-command="pinned-search" aria-label="Apply pinned search {{pin.query}}, {{pin.count}} {{pin.count === 1 ? 'match' : 'matches'}}" ng-click="applySearch(pin.query)"><i class="pin icon"></i><span>{{pin.query}}</span><kbd>{{pin.count}}</kbd></button>
+                        <button type="button" data-command="unpin" aria-label="Unpin {{pin.query}}" title="Unpin search" ng-click="changePin(pin.query, true)"><i class="close icon"></i></button>
+                    </div>
                     <button type="button" ng-repeat="torrent in palette.torrents track by torrent.id" ng-click="openPaletteTorrent(torrent.id)" data-role="palette-torrent"><i class="file outline icon"></i><span>{{torrent.name}}</span></button>
+                    <button type="button" ng-if="palette.total" data-command="show-matches" ng-click="applySearch(palette.query.trim())">
+                        <i class="search icon"></i><span>Show all {{palette.total}} {{palette.total === 1 ? 'match' : 'matches'}} in library</span><kbd>Ctrl / ⌘ Enter</kbd>
+                    </button>
                     <button type="button" ng-repeat="section in palette.sections track by section.id" ng-click="openPaletteSection(section.id)"><i class="cog icon"></i><span>Preferences · {{section.label}}</span></button>
+                    <div class="deck-sort-tools" ng-if="currentPage() === 'torrents' && palette.sort && matchesCommand('sort library')">
+                        <div>
+                            <select aria-label="Sort library by" ng-model="palette.sort.sortKey" ng-options="col.attribute as col.name for col in $server.columns"
+                                ng-change="palette.sort.secondary === palette.sort.sortKey && (palette.sort.secondary = '')"></select>
+                            <select aria-label="Primary sort direction" ng-model="palette.sort.descending">
+                                <option ng-value="false">Ascending</option><option ng-value="true">Descending</option>
+                            </select>
+                        </div>
+                        <div>
+                            <select aria-label="Then sort by" ng-model="palette.sort.secondary" ng-options="col.attribute as col.name disable when col.attribute === palette.sort.sortKey for col in $server.columns">
+                                <option value="">No second sort</option>
+                            </select>
+                            <select aria-label="Second sort direction" ng-model="palette.sort.secondaryDescending" ng-disabled="!palette.sort.secondary">
+                                <option ng-value="false">Ascending</option><option ng-value="true">Descending</option>
+                            </select>
+                        </div>
+                        <button type="button" data-command="sort" ng-click="applySort()"><i class="sort icon"></i><span>Sort library</span><small>Shift-click a heading to sort ties</small></button>
+                    </div>
+                    <div ng-if="currentPage() === 'torrents'" class="deck-search-examples">
+                        <button type="button" ng-repeat="example in searchExamples" ng-if="matchesCommand('filter ' + example.label + ' ' + example.query)" ng-click="applySearch(example.query)">
+                            <i class="filter icon"></i><span>{{example.label}}</span><small>{{example.query}}</small>
+                        </button>
+                    </div>
                 </div>
-                <div class="deck-command-hint"><kbd>Esc</kbd> close <span>·</span> <kbd>⌘ K</kbd> open</div>
+                <div class="deck-command-hint"><kbd>Esc</kbd> close <span>·</span> <kbd>Ctrl / ⌘ K</kbd> open <span ng-if="currentPage() === 'torrents'">Type “filter”, “sort” or “pin” for tools</span></div>
             </section>
         </div>
 

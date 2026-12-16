@@ -8,7 +8,17 @@
     </div>
     <div class="content">
         <form id="upload-torrent-form" ng-submit="ctl.uploadCurrentTorrent()">
+            <label class="upload-review-list" ng-if="torrents.length > 1">
+                Review queue
+                <select aria-label="Review queue" ng-model="ctl.reviewItem" ng-change="ctl.reviewSelected()"
+                    ng-disabled="ctl.isLoading" ng-options="item as ctl.reviewLabel(item) for item in torrents"></select>
+            </label>
             <div class="ui negative message" ng-if="ctl.uploadError || ctl.getCurrentTorrentUpload().metadata.problem" role="alert">{{ ctl.uploadError || ctl.getCurrentTorrentUpload().metadata.problem }}</div>
+            <div class="upload-retry" ng-if="ctl.getCurrentTorrentUpload().unconfirmed" role="status">
+                <span ng-if="ctl.retryAlreadyAdded()">This torrent is already in your library. Skip it or close the review.</span>
+                <label ng-if="!ctl.retryAlreadyAdded()"><input type="checkbox" ng-model="ctl.retryApproved" ng-disabled="ctl.isLoading">
+                    The server did not confirm this add. I checked the library and want to try again.</label>
+            </div>
             <h4 class="ui header upload-torrent-heading">
                 <span class="upload-torrent-name" title="{{ ctl.getCurrentTorrentUploadLabel() }}">{{ ctl.getCurrentTorrentUploadLabel() }}</span>
                 <span class="upload-torrent-size" ng-if="ctl.getCurrentTorrentUploadSize() != null">{{ ctl.getCurrentTorrentUploadSize() | bytes }}</span>
@@ -29,6 +39,7 @@
                 ng-if="ctl.hasFilesTab()"
                 ng-show="ctl.activeTab === 'files'"
                 files="ctl.getCurrentTorrentUploadFiles()"
+                initial-selection="ctl.uploadOptions.fileSelection"
                 on-selection-change="ctl.updateFileSelection(selection)"></torrent-upload-file-selection>
         </form>
     </div>
@@ -37,7 +48,7 @@
         <button type="button" class="ui black button" ng-disabled="ctl.isLoading" ng-click="ctl.discardCurrentTorrent()">
             {{ torrents.length > 1 ? 'Skip torrent' : 'Cancel' }}
         </button>
-        <button type="submit" form="upload-torrent-form" class="ui green right labeled icon button" ng-class="{loading: ctl.isLoading}" ng-disabled="ctl.isLoading || ctl.noFilesSelected || ctl.getCurrentTorrentUpload().metadata.problem">
+        <button type="submit" form="upload-torrent-form" class="ui green right labeled icon button" ng-class="{loading: ctl.isLoading}" ng-disabled="!ctl.canSubmit()">
             Add Torrent
             <i class="plus icon"></i>
         </button>

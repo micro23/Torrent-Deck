@@ -13,11 +13,12 @@ export class SettingsGeneralController {
     }
 
     categoryThemes(category: typeof DECK_THEME_CATEGORIES[number]) {
-        const terms = this.themeSearch.trim().toLowerCase().split(/\s+/);
+        const normalized = (value: string) => value.normalize("NFD").replace(/\p{M}/gu, "").replace(/[’']/g, "").toLowerCase();
+        const terms = normalized(this.themeSearch.trim()).split(/\s+/);
         return (this.themes || []).filter(theme => {
             if (!category.themes.includes(theme.basename)) return false;
             const club = DECK_SPORTS_CLUBS[theme.basename as keyof typeof DECK_SPORTS_CLUBS];
-            const text = [theme.theme, theme.basename, category.label, club?.city, club?.sport].join(" ").toLowerCase();
+            const text = normalized([theme.theme, theme.basename, category.label, club?.name, club?.city, club?.sport].join(" "));
             return terms.every(term => text.includes(term));
         });
     }
@@ -54,6 +55,17 @@ export class SettingsGeneralController {
 
     chooseTheme(theme: any) {
         this.settings.ui.theme = theme.basename;
+    }
+
+    jumpToSelected(event: MouseEvent) {
+        const gallery = (event.currentTarget as HTMLElement).closest(".deck-theme-gallery");
+        this.themeSearch = "";
+        requestAnimationFrame(() => {
+            // System follows the OS palette and has no gallery thumbnail.
+            const selected = gallery?.querySelector<HTMLElement>(".deck-theme-preview.is-selected");
+            selected?.scrollIntoView({ block: "center" });
+            selected?.focus({ preventScroll: true });
+        });
     }
 
     jumpToCategory(event: MouseEvent, categoryId: string) {

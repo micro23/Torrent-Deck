@@ -15,11 +15,13 @@
     <span role="status" ng-if="ctl.query.trim()">{{ ctl.matchingFiles.length }} matching {{ ctl.matchingFiles.length === 1 ? 'file' : 'files' }}</span>
     <nav class="torrent-file-pages" aria-label="File pages" ng-if="ctl.pageCount > 1">
         <button type="button" aria-label="Previous file page" ng-disabled="ctl.page === 1" ng-click="ctl.changePage(-1, $event)">‹</button>
-        <span role="status">{{ ctl.page }} / {{ ctl.pageCount }}</span>
+        <select aria-label="Jump to file page" ng-model="ctl.page" ng-change="ctl.changePage(0)"
+            ng-options="page as page for page in ctl.pages"></select><span>of {{ ctl.pageCount }}</span>
         <button type="button" aria-label="Next file page" ng-disabled="ctl.page === ctl.pageCount" ng-click="ctl.changePage(1, $event)">›</button>
     </nav>
 </div>
 <p class="upload-file-empty" ng-if="ctl.query.trim() && !ctl.matchingFiles.length">No matching files.</p>
+<div class="upload-parent-path" ng-if="ctl.parentPath">{{ ctl.parentPath }}</div>
 <div class="ui divided list upload-files-list upload-files-scroll">
     <div class="item upload-file-row" ng-repeat="node in ctl.visibleFileTree track by node.id" ng-class="{'upload-file-folder': node.children.length}" ng-style="{'--file-level': ctl.query.trim() ? 0 : node.level}" data-upload-file-path="{{ node.path }}">
         <button ng-if="node.children.length" type="button" class="upload-folder-toggle"

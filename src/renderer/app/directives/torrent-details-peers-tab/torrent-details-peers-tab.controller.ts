@@ -1,5 +1,5 @@
-import { DetailPages } from "@renderer/app/lib/detail-pages"
-import { IScope } from "angular"
+import { DetailPages, scrollDetailsToTop } from "@renderer/app/lib/detail-pages"
+import { IAugmentedJQuery, IScope } from "angular"
 import type { SortChange } from "@renderer/app/directives/sorting/sorting.controller"
 import { DEFAULT_TABLE_RESIZE_OPTIONS, type TableResizeOptions } from "@renderer/app/lib/table-resize-options"
 import type { SettingsService } from "@renderer/app/services/settings"
@@ -27,9 +27,14 @@ interface TorrentDetailsPeerColumn {
 }
 
 export class TorrentDetailsPeersTabController {
-  static $inject = ["$scope", "$rootScope", "settingsService"]
+  static $inject = ["$scope", "$rootScope", "settingsService", "$element"]
 
-  readonly results = new DetailPages<BittorrentTorrentPeer>(peer => [peer.ip, peer.port, peer.client, this.countryName(peer), peer.countryCode, peer.connection, peer.flags].join(" "))
+  activeOnly = false
+  stale = false
+  readonly results = new DetailPages<BittorrentTorrentPeer>(
+    peer => [peer.ip, peer.port, peer.client, this.countryName(peer), peer.countryCode, peer.connection, peer.flags].join(" "),
+    peer => !this.activeOnly || peer.downloadSpeed > 0 || peer.uploadSpeed > 0,
+  )
   private requestId = 0
   private torrentId?: string
 
@@ -37,6 +42,7 @@ export class TorrentDetailsPeersTabController {
     public scope: TorrentDetailsPeersTabScope,
     private rootScope: ElectorrentRootScope,
     private settingsService: SettingsService,
+    private element: IAugmentedJQuery,
   ) {
     this.scope.columns = [
       { id: "country", label: "Country", sortType: "alphabetical" },
@@ -78,6 +84,11 @@ export class TorrentDetailsPeersTabController {
   private sortKey: TorrentDetailsPeerColumn["id"] = "ip"
   private sortDescending = false
 
+  goToPage(page: number) {
+    this.results.refresh(page)
+    scrollDetailsToTop(this.element[0])
+  }
+
   changeSorting = ({ sortKey, descending }: SortChange<TorrentDetailsPeerColumn["id"]>) => {
     this.sortKey = sortKey
     this.sortDescending = descending
@@ -109,6 +120,8 @@ export class TorrentDetailsPeersTabController {
 
     if (this.torrentId !== torrent.id) {
       this.torrentId = torrent.id
+      this.activeOnly = false
+      this.stale = false
       this.results.query = ""
       this.results.page = 1
       this.scope.peers = { items: [] }
@@ -129,10 +142,12 @@ export class TorrentDetailsPeersTabController {
         return
       }
       this.scope.peers = data || { items: [] }
+      this.stale = false
       this.scope.loaded = true
     } catch (err) {
-      if (requestId === this.requestId && this.scope.torrent?.id === torrent.id && !this.scope.loaded) {
-        this.scope.error = err && err.message ? err.message : "Failed to load torrent peers"
+      if (requestId === this.requestId && this.scope.torrent?.id === torrent.id) {
+        if (this.scope.loaded) this.stale = true
+        else this.scope.error = err && err.message ? err.message : "Failed to load torrent peers"
       }
     } finally {
       if (requestId === this.requestId && this.scope.torrent?.id === torrent.id) {

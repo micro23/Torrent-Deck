@@ -8,6 +8,8 @@
         class="item"
         ng-repeat-start="item in menu track by $index"
         ng-if="!item.menu"
+        ng-class="{ disabled: item.disabled }"
+        ng-attr-aria-disabled="{{!!item.disabled}}"
         ng-attr-data-role="{{item.role}}"
         ng-click="runMenuItem(item)">
         <i class="ui icon" ng-if="item.icon" ng-class="item.icon"></i>
@@ -30,6 +32,8 @@
             <a
                 class="item"
                 ng-repeat="child in item.menu track by $index"
+                ng-class="{ disabled: child.disabled }"
+                ng-attr-aria-disabled="{{!!child.disabled}}"
                 ng-attr-data-role="{{child.role}}"
                 ng-click="runMenuItem(child)">
                 <i class="ui icon" ng-if="child.icon" ng-class="child.icon"></i>
