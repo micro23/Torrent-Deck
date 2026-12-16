@@ -15,6 +15,7 @@ export interface TorrentActionItem {
     icon?: string
     role?: TorrentActionRole
     action?: string
+    queueDirection?: "up" | "down" | "top" | "bottom"
     requiresTorrentSelection?: boolean
     checkProperty?: string
     deletesLocalData?: boolean

@@ -23,12 +23,14 @@ import { readFileVersion, sameFileVersion } from "../torrent-source-file"
 import { createRuntime } from "./registry"
 import type { BittorrentRuntime } from "./types"
 import { withTorrentActionAccelerators, type TorrentActionItem } from "@shared/torrent-actions"
+import type { QueueSelection } from "@shared/queue-position"
 
 export interface BittorrentSessionState {
     activeServerId: string | null
     activeClientId: string | null
     isConnected: boolean
     selectedTorrentCount: number
+    queue?: QueueSelection
     actions: ReturnType<typeof withTorrentActionAccelerators>
 }
 
@@ -233,14 +235,17 @@ class BittorrentManager {
         return withTorrentActionAccelerators(runtime.actions)
     }
 
-    setSelectedTorrents(sender: WebContents, ids: unknown) {
+    setSelectedTorrents(sender: WebContents, ids: unknown, selection?: unknown) {
         const state = this.getSessionState(sender)
         if (!state.isConnected) return
         const selectedTorrentCount = Array.isArray(ids)
             ? new Set(ids.filter((id): id is string => typeof id === "string")).size
             : 0
-        if (selectedTorrentCount === state.selectedTorrentCount) return
-        this.setSessionState(sender.id, { ...state, selectedTorrentCount })
+        const queue = selectedTorrentCount && state.actions.some(item => item.queueDirection) &&
+            (selection === "outside" || selection === "multiple" || selection === "top" ||
+             typeof selection === "number" && Number.isSafeInteger(selection) && selection > 0) ? selection : undefined
+        if (selectedTorrentCount === state.selectedTorrentCount && queue === state.queue) return
+        this.setSessionState(sender.id, { ...state, selectedTorrentCount, queue })
     }
 
     async getTorrentDetails(sender: WebContents, id: string): Promise<BittorrentTorrentDetailsData> {
@@ -325,7 +330,13 @@ class BittorrentManager {
         if (typeof runtime.setTorrentFilePriority !== "function") {
             throw new Error("Torrent file priorities not supported for this client")
         }
-        return runtime.setTorrentFilePriority(request.id, request.fileIndexes, request.priorityId)
+        if (request.completion !== undefined && request.completion !== "complete" && request.completion !== "incomplete") {
+            throw new Error("Unknown file completion filter")
+        }
+        if (request.completion && !runtime.completionFilteredPriorities) {
+            throw new Error("The connected server cannot verify file completion")
+        }
+        return runtime.setTorrentFilePriority(request.id, request.fileIndexes, request.priorityId, request.completion)
     }
 
     async renameTorrentEntry(sender: WebContents, request: BittorrentRenameTorrentEntryRequest) {

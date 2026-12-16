@@ -297,8 +297,8 @@ export function registerHandlers({ isDebug, forceTitleBarMenu, getWindow, consum
         return bittorrentManager.getActions(event.sender)
     })
 
-    handle(IPC_CHANNELS.bittorrent.setSelectedTorrents, async function(event: IpcMainInvokeEvent, { ids }) {
-        bittorrentManager.setSelectedTorrents(event.sender, ids)
+    handle(IPC_CHANNELS.bittorrent.setSelectedTorrents, async function(event: IpcMainInvokeEvent, { ids, queue }) {
+        bittorrentManager.setSelectedTorrents(event.sender, ids, queue)
     })
 
     handle(IPC_CHANNELS.bittorrent.getTorrentDetails, async function(event: IpcMainInvokeEvent, { id }) {

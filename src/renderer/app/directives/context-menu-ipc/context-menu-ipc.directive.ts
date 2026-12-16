@@ -1,9 +1,12 @@
 import { IDirective, IDirectiveFactory, IRootScopeService, IScope } from 'angular'
 
 import type { ColorTheme, ContextMenuItemModel } from '@shared/ipc-contract'
+import type { TorrentActionItem } from '@shared/torrent-actions'
+import { queueDisabledReason, queueLabel, queueSelection } from '@shared/queue-position'
 
 interface ContextMenuItem {
     label: string
+    queueDirection?: TorrentActionItem["queueDirection"]
     icon?: string
     role?: string
     click?: (...args: any[]) => void
@@ -67,11 +70,14 @@ export class ContextMenuIpcDirective implements IDirective {
                 }
             }
 
-            const id = `context-action-${nextActionId++}`
-            actions.set(id, item)
+            const selection = item.queueDirection ? queueSelection(scope.selectedItems) : undefined
+            const disabled = !!item.queueDirection && !!queueDisabledReason(item.queueDirection, selection)
+            const id = disabled ? undefined : `context-action-${nextActionId++}`
+            if (id) actions.set(id, item)
             return {
                 id,
-                label: item.label,
+                disabled,
+                label: queueLabel(item.label, item.queueDirection, selection),
                 icon: item.icon,
                 role: item.role,
                 checked: item.check ? scope.selectedItems.every((entry) => item.check!(entry)) : undefined,

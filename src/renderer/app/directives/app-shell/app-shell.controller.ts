@@ -1,4 +1,5 @@
 import { IScope } from "angular";
+import type { SortChange } from "../sorting/sorting.controller";
 import { PendingTorrentUploadFile, PendingTorrentUploadLink } from "@renderer/app/directives/add-torrent-modal/add-torrent-modal.directive";
 import { createMenuActionHandler } from "@renderer/app/lib/menu-action-handler";
 import type { ElectorrentRootScope } from "@renderer/app/types/root-scope";
@@ -21,7 +22,15 @@ interface AppShellScope extends IScope {
     showTitleBarMenu: () => boolean;
     hasBrowserTitleBarMenu: boolean;
     commandPaletteOpen: boolean;
-    palette: { query: string; torrents: Array<{ id: string; name: string }>; sections: Array<{ id: string; label: string }> };
+    palette: {
+        query: string;
+        torrents: Array<{ id: string; name: string }>;
+        sections: Array<{ id: string; label: string }>;
+        pins: Array<{ query: string; count: number }>;
+        total: number;
+        pinnable?: string;
+        sort?: SortChange;
+    };
     [key: string]: any;
 }
 
@@ -70,19 +79,40 @@ export class AppShellController {
         $scope.currentPage = () => page;
         $scope.showTitleBarMenu = () => $scope.hasBrowserTitleBarMenu;
         $scope.commandPaletteOpen = false;
-        $scope.palette = { query: "", torrents: [], sections: [] };
+        $scope.palette = { query: "", torrents: [], sections: [], pins: [], total: 0 };
+        $scope.searchExamples = [
+            { label: "Transferring now", query: "is:transferring" },
+            { label: "Finishing soon", query: "state:downloading eta:<=15m" },
+            { label: "Waiting for seeds", query: "state:downloading connected-seeds:0" },
+            { label: "Fast downloads", query: "down:>=1MiB/s" },
+        ];
         $scope.closePalette = () => { $scope.commandPaletteOpen = false; };
-        $scope.findPaletteTorrents = () => {
-            const matches: Array<{ id: string; name: string }> = [];
+        $scope.matchesCommand = (label: string) => label.toLowerCase().includes($scope.palette.query.trim().toLowerCase());
+        $scope.findPaletteTorrents = (opening = false) => {
             const query = $scope.palette.query.trim();
-            $scope.palette.sections = [];
+            Object.assign($scope.palette, { sections: [], torrents: [], pins: [], pinnable: "", total: 0 });
             if (query && (page === PAGE_TORRENTS || page === PAGE_SETTINGS)) {
                 $scope.$broadcast("shortcut:find-sections", query, $scope.palette.sections);
             }
-            if (page === PAGE_TORRENTS && query) {
-                $scope.$broadcast("shortcut:find-torrents", query, matches);
-            }
-            $scope.palette.torrents = matches;
+            if (page === PAGE_TORRENTS) $scope.$broadcast("shortcut:library", $scope.palette, opening);
+        };
+        $scope.$on("library:updated", () => {
+            if ($scope.commandPaletteOpen && page === PAGE_TORRENTS) $scope.findPaletteTorrents();
+        });
+        $scope.changePin = (query: string, remove = false) => {
+            $scope.$broadcast("shortcut:pin", query, remove);
+            $scope.findPaletteTorrents();
+            $timeout(() => document.querySelector<HTMLInputElement>("#command-palette-search")?.focus());
+        };
+        $scope.applySearch = (query: string) => {
+            if (!query || page !== PAGE_TORRENTS) return;
+            $scope.closePalette();
+            $scope.$broadcast("shortcut:apply-search", query);
+        };
+        $scope.applySort = () => {
+            $scope.closePalette();
+            $scope.$broadcast("library:sort", $scope.palette.sort);
+            $timeout(() => document.getElementById("torrentTable")?.focus({ preventScroll: true }));
         };
         $scope.openPaletteTorrent = (id: string) => {
             $scope.closePalette();
@@ -101,8 +131,7 @@ export class AppShellController {
                 event.preventDefault();
                 $scope.commandPaletteOpen = true;
                 $scope.palette.query = "";
-                $scope.palette.torrents = [];
-                $scope.palette.sections = [];
+                $scope.findPaletteTorrents(true);
                 $scope.$applyAsync();
                 $timeout(() => document.querySelector<HTMLInputElement>("#command-palette-search")?.focus());
                 return;
@@ -119,7 +148,7 @@ export class AppShellController {
                 $rootScope.$broadcast("shortcut:escape");
                 return;
             }
-            if (typing || event.metaKey || event.ctrlKey || event.altKey || event.repeat) return;
+            if ($scope.commandPaletteOpen || typing || event.metaKey || event.ctrlKey || event.altKey || event.repeat) return;
             if (event.key === "/") {
                 const search = document.querySelector<HTMLInputElement>("input[search]");
                 if (search) {
@@ -136,13 +165,20 @@ export class AppShellController {
 
         $scope.runCommand = (command: string) => {
             $scope.commandPaletteOpen = false;
+            if (command === "dashboard") $rootScope.$broadcast("dashboard:toggle");
             if (command === "add") $rootScope.$broadcast("shortcut:add-torrent");
             if (command === "preferences") $scope.$emit("show:settings");
             if (command === "refresh") $rootScope.$broadcast("shortcut:refresh-torrents");
             if (command === "search") $timeout(() => document.querySelector<HTMLInputElement>("input[search]")?.focus());
         };
         $scope.navigatePalette = (event: KeyboardEvent) => {
-            const buttons = Array.from(document.querySelectorAll<HTMLButtonElement>(".deck-command-list button"));
+            if (event.isComposing || event.target instanceof HTMLSelectElement) return;
+            if ((event.metaKey || event.ctrlKey) && event.key === "Enter" && page === PAGE_TORRENTS && $scope.palette.query.trim()) {
+                event.preventDefault();
+                $scope.applySearch($scope.palette.query.trim());
+                return;
+            }
+            const buttons = Array.from(document.querySelectorAll<HTMLButtonElement>(".deck-command-list button:not(:disabled)"));
             const index = buttons.indexOf(event.target as HTMLButtonElement);
             if (event.key === "Enter" && index === -1) {
                 event.preventDefault();

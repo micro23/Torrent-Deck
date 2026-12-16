@@ -1,5 +1,5 @@
-import { DetailPages } from "@renderer/app/lib/detail-pages"
-import { IScope } from "angular"
+import { DetailPages, scrollDetailsToTop } from "@renderer/app/lib/detail-pages"
+import { IAugmentedJQuery, IScope } from "angular"
 import type { SortChange } from "@renderer/app/directives/sorting/sorting.controller"
 import { DEFAULT_TABLE_RESIZE_OPTIONS, type TableResizeOptions } from "@renderer/app/lib/table-resize-options"
 import type { SettingsService } from "@renderer/app/services/settings"
@@ -36,7 +36,8 @@ export interface TorrentDetailsTrackersTabScope extends IScope {
 }
 
 export class TorrentDetailsTrackersTabController {
-  static $inject = ["$scope", "$rootScope", "settingsService"]
+  static $inject = ["$scope", "$rootScope", "settingsService", "$element"]
+  stale = false
 
   private sortKey: keyof BittorrentTorrentDetailsTracker = "url"
   private sortDescending = false
@@ -53,6 +54,7 @@ export class TorrentDetailsTrackersTabController {
     public scope: TorrentDetailsTrackersTabScope,
     private rootScope: ElectorrentRootScope,
     private settingsService: SettingsService,
+    private element: IAugmentedJQuery,
   ) {
     this.scope.columns = [
       { id: "url", label: "URL", compactLabel: "URL", sortType: "alphabetical" },
@@ -103,6 +105,11 @@ export class TorrentDetailsTrackersTabController {
     this.sortDescending = descending
     this.results.page = 1
     this.sortTrackers()
+  }
+
+  goToPage(page: number) {
+    this.results.refresh(page)
+    scrollDetailsToTop(this.element[0])
   }
 
   canManageTrackers() {
@@ -224,6 +231,7 @@ export class TorrentDetailsTrackersTabController {
 
     if (this.torrentId !== torrent.id) {
       this.torrentId = torrent.id
+      this.stale = false
       this.results.query = ""
       this.results.page = 1
       this.scope.trackers = []
@@ -244,10 +252,12 @@ export class TorrentDetailsTrackersTabController {
         return
       }
       this.scope.trackers = data?.items || []
+      this.stale = false
       this.scope.loaded = true
     } catch (err) {
-      if (requestId === this.requestId && this.scope.torrent?.id === torrent.id && !this.scope.loaded) {
-        this.scope.error = err && err.message ? err.message : "Failed to load torrent trackers"
+      if (requestId === this.requestId && this.scope.torrent?.id === torrent.id) {
+        if (this.scope.loaded) this.stale = true
+        else this.scope.error = err && err.message ? err.message : "Failed to load torrent trackers"
       }
     } finally {
       if (requestId === this.requestId && this.scope.torrent?.id === torrent.id) {

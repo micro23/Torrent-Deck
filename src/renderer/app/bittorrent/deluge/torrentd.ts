@@ -39,7 +39,7 @@ export class DelugeTorrent extends Torrent {
             peersInSwarm: data.total_peers, /* Peers In Swarm (integer): number of peers in the swarm */
             seedsConnected: data.num_seeds, /* Seeds Connected (integer): number of connected seeds */
             seedsInSwarm: data.total_seeds, /* Seeds In Swarm (integer): number of connected seeds in swarm */
-            torrentQueueOrder: data.queue+1, /* Queue (integer): the number in the download queue */
+            torrentQueueOrder: Number.isInteger(data.queue) && data.queue >= 0 ? data.queue + 1 : undefined,
             statusMessage: data.state, /* Status (string): the current status of the torrent (e.g. downloading)  */
             dateAdded: data.time_added*1000, /* Date Added (integer): number of milliseconds unix time */
             dateCompleted, /* Date Completed (integer): number of milliseconds unix time */

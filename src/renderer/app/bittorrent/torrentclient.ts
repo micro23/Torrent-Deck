@@ -2,6 +2,7 @@ import { Torrent, TorrentFile } from "./abstracttorrent"
 import type {
     BittorrentTorrentDetailsData,
     BittorrentFilePriority,
+    FileCompletionFilter,
     BittorrentRenameTorrentEntryRequest,
     BittorrentTorrentDetailsFile,
     BittorrentTorrentPeer,
@@ -76,6 +77,7 @@ const DEFAULT_FEATURES: ResolvedTorrentClientFeatures = Object.freeze({
     labels: false,
     fileSelection: false,
     filePriorities: Object.freeze([]),
+    completionFilteredPriorities: false,
     renameTorrentEntries: false,
     uploadFileSelection: false,
     setLocation: false,
@@ -342,11 +344,12 @@ export abstract class TorrentClient<T extends Torrent = Torrent> {
         return Promise.reject(new Error("File selection not implemented for this client"))
     }
 
-    async setTorrentFilePriority(torrent: T, files: TorrentDetailsFileItem[], priority: BittorrentFilePriority): Promise<void> {
+    async setTorrentFilePriority(torrent: T, files: TorrentDetailsFileItem[], priority: BittorrentFilePriority, completion?: FileCompletionFilter) {
         if (!this.features.filePriorities.length) {
             throw new Error("File priorities not supported for this client")
         }
-        return setTorrentFilePriorityData(torrent.id, files.map((file) => file.index), priority.id)
+        if (completion && !this.features.completionFilteredPriorities) throw new Error("File completion checks are unavailable")
+        return setTorrentFilePriorityData(torrent.id, files.map((file) => file.index), priority.id, completion)
     }
 
     async renameTorrentEntry(torrent: T, entry: Omit<BittorrentRenameTorrentEntryRequest, "id">): Promise<void> {

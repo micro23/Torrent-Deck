@@ -66,12 +66,20 @@ Feature availability can vary by client. Removing a torrent’s downloaded data 
 
 Do not expose a torrent client’s remote interface to the public internet without appropriate authentication and network protections. Consult the client’s own documentation for enabling its remote interface and configuring access.
 
+## Working with a busy library
+
+- Use the panel button beside the theme picker to switch between the full dashboard and a compact transfer list. The choice persists across themes. In Darkhand, hover over the speed chart or focus it and use the arrow keys, Home or End to inspect a sample.
+- Press **Ctrl+K** or **⌘K** to open the command palette. Pin a search for a live count or press **Ctrl+Enter** or **⌘Enter** to show matches in the library. Pinned text can include paths and names and stays in this local profile.
+- Try `state:downloading eta:<=15m`, `down:>=1MiB/s`, `queue:<=5 connected-peers:0`, `seeded:>7d ratio:<1`, `progress:>=95% progress:<100%` or `name:"Live set" -demo`. Use `peers` and `seeds` for swarm totals, and `connected-peers` and `connected-seeds` for current connections. Missing measurements stay out of numeric comparisons.
+- Click a heading, then Shift-click a second one to order ties. Choose a column preset in Preferences → Layout, where you can also opt into requesting tracker icons directly. By default, badges use local initials.
+- When reviewing several pending torrents, use **Review queue** to switch items. If a response is lost, check the library before approving another attempt.
+
 ## Build from source
 
 The project uses Node.js (version specified in [`.nvmrc`](.nvmrc)), npm, TypeScript, and Electron. On macOS:
 
 ```sh
-npm install
+npm ci
 npm run build
 npm run app
 ```

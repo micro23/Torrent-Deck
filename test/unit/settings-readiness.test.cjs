@@ -52,8 +52,12 @@ function settingsPage(save = async () => {}, options = {}) {
   const exports = loadModule('src/renderer/app/directives/settings-page/settings-page.controller.ts', {
     window: { electorrent: bridge }, angular: { copy: value => ({ ...value }) }, console: { error() {} },
     localStorage: { getItem: () => null },
-    require: name => name === '@shared/server-address' ? require('../../src/shared/server-address.ts')
-      : require('../../src/renderer/app/directives/torrents-page/speed-history.ts'),
+    require: name => {
+      if (name === '@shared/server-address') return require('../../src/shared/server-address.ts')
+      if (name === '../tracker-favicon/favicon-candidates') return options.icons || { trackerIconsEnabled: () => false }
+      if (name === './preference-search') return {}
+      return require('../../src/renderer/app/directives/torrents-page/speed-history.ts')
+    },
   })
   new exports.SettingsPageController({ $server: options.active || server, $broadcast: name => options.events?.push(name) }, scope, {}, {}, [], {
     whenReady: () => ready, getAllSettingsCopy: () => ({ servers: [server] }),
@@ -98,6 +102,52 @@ test('a failed settings write allows the user to retry', async () => {
   page.scope.save()
   await flush()
   assert.equal(page.writes(), 2)
+})
+
+test('tracker network access changes only after a successful settings save', async () => {
+  const writes = [], events = []
+  let fail = true
+  const icons = { trackerIconsEnabled: () => false, saveTrackerIcons: enabled => { writes.push(enabled); return true } }
+  const page = settingsPage(async () => { if (fail) throw Error('disk full') }, { icons, events })
+  page.resolve()
+  await flush()
+  page.scope.layoutDraft.fetchTrackerIcons = true
+  page.scope.save()
+  await flush()
+  assert.deepEqual(writes, [])
+  fail = false
+  page.scope.save()
+  await flush()
+  assert.deepEqual(writes, [true])
+  assert.ok(events.includes('tracker-icons:changed'))
+})
+
+test('column presets retain custom order and undo repeated previews without resetting widths', () => {
+  const { SettingsLayoutController } = loadModule('src/renderer/app/directives/settings-layout/settings-layout.controller.ts', {
+    angular: { copy: structuredClone },
+  })
+  const ctl = new SettingsLayoutController()
+  const initial = ['ratio', 'decodedName', 'downloadSpeed', 'statusMessage', 'torrentQueueOrder', 'custom']
+    .map((attribute, index) => ({ attribute, enabled: index % 2 === 0 }))
+  ctl.server = { columns: structuredClone(initial), defaultColumns: () => [] }
+  ctl.draft = {}
+  const visible = () => ctl.server.columns.filter(col => col.enabled).map(col => col.attribute)
+  ctl.applyPreset(ctl.presets[0])
+  assert.deepEqual(visible(), ['decodedName', 'downloadSpeed', 'statusMessage'])
+  ctl.applyPreset(ctl.presets[1])
+  assert.deepEqual(visible(), ['decodedName', 'downloadSpeed', 'statusMessage', 'torrentQueueOrder'])
+  ctl.applyPreset(ctl.presets[2])
+  assert.deepEqual(visible(), ['ratio', 'decodedName', 'statusMessage'])
+  ctl.applyPreset(ctl.presets[3])
+  assert.deepEqual(visible(), initial.map(col => col.attribute))
+  assert.equal(ctl.draft.resetWidths, undefined)
+  ctl.undoReset()
+  assert.deepEqual(ctl.server.columns, initial)
+  ctl.resetColumns()
+  assert.equal(ctl.draft.resetWidths, true)
+  ctl.undoReset()
+  assert.deepEqual(ctl.server.columns, initial)
+  assert.equal(ctl.draft.resetWidths, undefined)
 })
 
 test('switching from a saved theme to System uses the OS appearance immediately', async () => {

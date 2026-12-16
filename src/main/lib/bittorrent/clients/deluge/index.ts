@@ -2,7 +2,7 @@ import request from "@cypress/request"
 import { inspectTorrentFile } from "./torrent-metadata"
 import { readTransferLink } from "@shared/transfer-link"
 
-import type { SpeedRecording, BittorrentFilePriority, BittorrentFileSelection, BittorrentRenameTorrentEntryRequest, BittorrentServerConfig, BittorrentTorrentDetailsData, BittorrentTorrentDetailsFile, BittorrentTorrentDetailsTracker, BittorrentTorrentPeer, TorrentClientConnection } from "@shared/ipc-contract"
+import type { SpeedRecording, BittorrentFilePriority, BittorrentFileSelection, FileCompletionFilter, BittorrentRenameTorrentEntryRequest, BittorrentServerConfig, BittorrentTorrentDetailsData, BittorrentTorrentDetailsFile, BittorrentTorrentDetailsTracker, BittorrentTorrentPeer, TorrentClientConnection } from "@shared/ipc-contract"
 import {
     defer,
     HTTP_LOGIN_TIMEOUT,
@@ -102,16 +102,17 @@ const DELUGE_PRIORITY_GROUPS = [0, 1, 1, 1, 4, 7, 7, 7]
 const LEGACY_DELUGE_PRIORITY_GROUPS = [0, 1, 5, 5, 5, 5, 5, 7]
 
 export class DelugeRuntime implements BittorrentRuntime {
+    readonly completionFilteredPriorities = true
     readonly additionalActions = ["checkLocation", "setTransferOption"]
     readonly actions: TorrentActionItem[] = [
         { role: "start", label: "Start", action: "resume", icon: "play" },
         { role: "stop", label: "Pause", action: "pause", icon: "pause" },
         { role: "details", label: "Details", icon: "info circle" },
         { role: "verify", label: "Verify", action: "verify", icon: "checkmark" },
-        { label: "Move Queue Up", action: "queueUp", icon: "arrow up" },
-        { label: "Move Queue Down", action: "queueDown", icon: "arrow down" },
-        { label: "Queue Top", action: "queueTop", icon: "chevron circle up" },
-        { label: "Queue Bottom", action: "queueBottom", icon: "chevron circle down" },
+        { label: "Move Queue Up", action: "queueUp", queueDirection: "up", icon: "arrow up" },
+        { label: "Move Queue Down", action: "queueDown", queueDirection: "down", icon: "arrow down" },
+        { label: "Queue Top", action: "queueTop", queueDirection: "top", icon: "chevron circle up" },
+        { label: "Queue Bottom", action: "queueBottom", queueDirection: "bottom", icon: "chevron circle down" },
         { role: "set-speed-limits", label: "Set Speed Limits", icon: "dashboard" },
         { role: "set-ratio", label: "Set Ratio", icon: "percent" },
         { role: "remove", label: "Remove", action: "remove", icon: "remove" },
@@ -362,6 +363,7 @@ export class DelugeRuntime implements BittorrentRuntime {
                 labels: this.supportsLabels,
                 uploadFileSelection: true,
                 filePriorities: this.filePriorities,
+                completionFilteredPriorities: this.completionFilteredPriorities,
                 renameTorrentEntries: true,
                 torrentDetails: true,
                 torrentPeers: true,
@@ -531,7 +533,7 @@ export class DelugeRuntime implements BittorrentRuntime {
                 path: file.path || "",
                 name: (file.path || "").split(/[/\\]/).pop() || "",
                 size: typeof file.size === "number" ? file.size : (parseInt(String(file.size), 10) || 0),
-                progress: Math.max(0, Math.min(1, Number(fileProgress[index]) || 0)),
+                progress: Number.isFinite(fileProgress[index]) && fileProgress[index] >= 0 ? Math.min(1, fileProgress[index]) : -1,
                 priority,
                 wanted: priority !== 0,
             }
@@ -554,25 +556,34 @@ export class DelugeRuntime implements BittorrentRuntime {
         throw new Error(failure)
     }
 
-    async setTorrentFilePriority(hash: string, fileIndexes: number[], priorityId: string): Promise<void> {
+    async setTorrentFilePriority(hash: string, fileIndexes: number[], priorityId: string, completion?: FileCompletionFilter) {
         const priority = this.filePriorities.find((item) => item.id === priorityId)
         if (!priority) throw new Error(`Unsupported Deluge file priority: ${priorityId}`)
         if (!fileIndexes.length) return
 
-        const details = await this.getCoreTorrentStatus(hash, ["files", "file_priorities"])
+        // Read progress and priorities together immediately before sending Deluge's
+        // full priority vector. Never expand the scope beyond the reviewed files.
+        const details = await this.getCoreTorrentStatus(hash, completion ? DELUGE_TORRENT_FILES_FIELDS : ["files", "file_priorities"])
         const files = Array.isArray(details?.files) ? details.files : []
         if (!Array.isArray(details?.file_priorities) || details.file_priorities.length !== files.length ||
             fileIndexes.some(index => !Number.isInteger(index) || index < 0 || index >= files.length)) {
             throw new Error("Deluge did not return the current priorities for these files. Refresh and try again.")
         }
+        const targets = completion ? fileIndexes.filter(index => {
+            const progress = details.file_progress?.[index]
+            return Number.isFinite(progress) && progress >= 0 && (progress >= 1) === (completion === "complete")
+        }) : fileIndexes
+        const skipped = fileIndexes.length - targets.length
+        if (!targets.length) return { skipped }
         const priorities: number[] = [...details.file_priorities]
-        fileIndexes.forEach(index => { priorities[index] = priority.value })
+        targets.forEach(index => { priorities[index] = priority.value })
         const result = await defer<unknown>((done) => this.rpc("core.set_torrent_options", [[hash], { file_priorities: priorities }], done))
         if (result === false) throw new Error("Deluge declined the file priority change")
         await this.confirmTorrentChange(hash, ["file_priorities"], saved => {
-            const remaining = fileIndexes.filter(index => saved?.file_priorities?.[index] !== priority.value)
-            return remaining.length ? `Deluge did not confirm the priority for ${remaining.length} of ${fileIndexes.length} files.` : undefined
+            const remaining = targets.filter(index => saved?.file_priorities?.[index] !== priority.value)
+            return remaining.length ? `Deluge did not confirm the priority for ${remaining.length} of ${targets.length} files.` : undefined
         })
+        if (skipped) return { skipped }
     }
 
     async renameTorrentEntry({ id, path, name, index }: BittorrentRenameTorrentEntryRequest): Promise<void> {
@@ -715,17 +726,17 @@ export class DelugeRuntime implements BittorrentRuntime {
         return this.applyUploadedTorrentLabel(hash, label)
     }
 
-    private async changeRunState(method: string, hashes: string[]): Promise<void> {
+    private async changeTransferState(method: string, hashes: string[]): Promise<void> {
         const result = await defer(done => this.rpc(method, [hashes], done))
         if (result === false) throw new Error("Deluge declined the transfer state change")
     }
 
     resume(hashes: string[]): Promise<void> {
-        return this.changeRunState("core.resume_torrent", hashes)
+        return this.changeTransferState("core.resume_torrent", hashes)
     }
 
     pause(hashes: string[]): Promise<void> {
-        return this.changeRunState("core.pause_torrent", hashes)
+        return this.changeTransferState("core.pause_torrent", hashes)
     }
 
     verify(hashes: string[]): Promise<void> {
@@ -752,19 +763,19 @@ export class DelugeRuntime implements BittorrentRuntime {
     }
 
     queueUp(hashes: string[]): Promise<void> {
-        return defer((done) => this.rpc("core.queue_up", [hashes], done))
+        return this.changeTransferState("core.queue_up", hashes)
     }
 
     queueDown(hashes: string[]): Promise<void> {
-        return defer((done) => this.rpc("core.queue_down", [hashes], done))
+        return this.changeTransferState("core.queue_down", hashes)
     }
 
     queueTop(hashes: string[]): Promise<void> {
-        return defer((done) => this.rpc("core.queue_top", [hashes], done))
+        return this.changeTransferState("core.queue_top", hashes)
     }
 
     queueBottom(hashes: string[]): Promise<void> {
-        return defer((done) => this.rpc("core.queue_bottom", [hashes], done))
+        return this.changeTransferState("core.queue_bottom", hashes)
     }
 
     async setLabel(hashes: string[], label: string, create?: boolean): Promise<void> {

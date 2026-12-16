@@ -3,6 +3,7 @@ import fs from "node:fs"
 import path from "node:path"
 import { $, $$, browser } from "@wdio/globals"
 import { configureSpec, getTestFixture } from "../../framework/fixture"
+import { clickVisibleElement } from "../../e2e/geometry"
 import { eventually } from "../../e2e/eventually"
 import { restartApplication } from "../../shared"
 import { DECK_SPORTS_CLUBS, DECK_THEME_ORDER, DECK_THEME_TITLES } from "../../../src/shared/deck-themes"
@@ -169,6 +170,19 @@ describe("main content size", function () {
       assert.equal(await $("html").getAttribute("data-theme"), theme)
       await dismissSettingsNotice()
       await captureThemeScreenshot(theme, "dashboard-full")
+      const toggle = "[data-role='toggle-dashboard']"
+      await clickVisibleElement(toggle)
+      try {
+        await $("#page-torrents.compact-dashboard").waitForExist()
+        await $("#torrentTable thead").waitForDisplayed()
+        const controls = await bounds(".deck-control-strip")
+        const list = await bounds("#page-torrents .main-content")
+        assert.isAtMost(controls.y + controls.height, list.y + 1, theme + " toolbar clears the library")
+        await captureThemeScreenshot(theme, "dashboard-compact")
+      } finally {
+        await clickVisibleElement(toggle)
+        await $("#page-torrents.compact-dashboard").waitForExist({ reverse: true })
+      }
       if (theme === "valentine") {
         // Rounded form controls and the Settings panel use different theme radii.
         // Check both corners of the panel through their actual pointer targets.

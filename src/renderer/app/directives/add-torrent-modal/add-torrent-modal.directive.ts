@@ -6,7 +6,7 @@ import html from "./add-torrent-modal.template.html"
 
 export type PendingTorrentUploadList = Array<PendingTorrentUploadItem>
 
-export type PendingTorrentUploadItem = PendingTorrentUploadFile|PendingTorrentUploadLink
+export type PendingTorrentUploadItem = (PendingTorrentUploadFile | PendingTorrentUploadLink) & { unconfirmed?: boolean }
 
 export interface PendingTorrentUploadFile {
     type: 'file',
@@ -25,6 +25,7 @@ export interface PendingTorrentUploadLink {
 
 export interface AddTorrentModalScope extends IScope {
     torrents: PendingTorrentUploadList
+    library?: Record<string, { hash?: string }>
     uploadTorrentAction: (torrent: Uint8Array, filename: string, options: TorrentUploadOptions, sourcePath?: string) => Promise<void>
     uploadTorrentUrlAction: (uri: string, options: TorrentUploadOptions) => Promise<void>
 }
@@ -35,6 +36,7 @@ export class AddTorrentModalDirective implements IDirective {
     restrict = "E"
     scope = {
         torrents: '=',
+        library: '<',
         labels: '=',
         uploadTorrentAction: '<',
         uploadTorrentUrlAction: '<'

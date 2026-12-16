@@ -1,4 +1,4 @@
-// Synced from micro23/deluge-deck 1.0.118 · 0bc97c5.
+// Synced from micro23/deluge-deck 1.0.120 · a4c2494.
 import type { ColorTheme, DeckThemeId } from './ipc-contract';
 
 const LIGHT_BASE_THEMES = new Set<DeckThemeId>(["light", "forest", "valentine", "st-patricks", "independence"]);

@@ -1,4 +1,5 @@
-import { IAugmentedJQuery, IWindowService } from "angular";
+import { Column } from "@renderer/app/services/column";
+import { IAugmentedJQuery, IScope, IWindowService } from "angular";
 
 export interface SortingOptions {
     defaultSortKey?: string;
@@ -10,6 +11,8 @@ export interface SortingOptions {
 export interface SortChange<TSortKey = string> {
     sortKey: TSortKey;
     descending: boolean;
+    secondary?: TSortKey;
+    secondaryDescending?: boolean;
 }
 
 export interface SortHeader {
@@ -55,7 +58,9 @@ export function saveSortingState(
 }
 
 export class SortingController {
-    static $inject = ["$window"];
+    static $inject = ["$window", "$scope"];
+
+    libraryColumns?: Column[];
 
     mode!: string;
     defaultSortKey?: string;
@@ -68,7 +73,13 @@ export class SortingController {
     private initialized = false;
     private state!: SortChange;
 
-    constructor(private $window: IWindowService) {}
+    constructor(private $window: IWindowService, private $scope: IScope) {
+        $scope.$on("library:sort", (_event, state: SortChange) => {
+            if (this.libraryColumns?.some(column => column.attribute === state.sortKey)) {
+                this.apply({ ...state, secondary: state.secondary !== state.sortKey ? state.secondary : undefined });
+            }
+        });
+    }
 
     $onInit() {
         this.initialized = true;
@@ -95,19 +106,55 @@ export class SortingController {
         this.headers.delete(header);
     }
 
-    select(sortKey: string) {
-        const descending = this.state.sortKey === sortKey ? !this.state.descending : true;
-        this.state = { sortKey, descending };
-        saveSortingState(this.$window, this.mode, sortKey, descending, this.getOptions());
+    // Older preferences store whether to use the column's native comparator.
+    // Numeric columns default to largest first, names and queue to smallest first.
+    private defaultDescending(key: string) {
+        const sort = this.libraryColumns?.find(column => column.attribute === key)?.sort;
+        return sort !== Column.ALPHABETICAL && sort !== Column.NATURAL_NUMBER_ASC;
+    }
+
+    select(sortKey: string, shift: boolean) {
+        const primary = this.state.sortKey === sortKey;
+        if (shift && this.libraryColumns) {
+            const secondaryDescending = this.state.secondary === sortKey
+                ? !this.state.secondaryDescending : this.defaultDescending(sortKey);
+            this.apply({ ...this.state, secondary: primary ? undefined : sortKey, secondaryDescending });
+        } else {
+            this.apply({ sortKey, descending: primary ? !this.state.descending : this.defaultDescending(sortKey) });
+        }
+        this.$scope.$applyAsync();
+    }
+
+    private apply(change: SortChange) {
+        this.state = change;
+        const nativeOrder = this.defaultDescending(change.sortKey) === change.descending;
+        try {
+            saveSortingState(this.$window, this.mode, change.sortKey, nativeOrder, this.getOptions());
+            if (this.libraryColumns) {
+                const key = getStorageKey("sort_then", this.mode);
+                if (change.secondary) this.$window.localStorage.setItem(key, JSON.stringify(change));
+                else this.$window.localStorage.removeItem(key);
+            }
+        } catch { /* A full profile can still sort this session. */ }
         this.renderState();
         this.emitState();
     }
 
     private loadState() {
         const { sortKey, sortOrder } = loadSortingState(this.$window, this.mode, this.getOptions());
-        this.state = { sortKey, descending: sortOrder };
+        this.state = { sortKey, descending: this.defaultDescending(sortKey) === sortOrder };
+        if (this.libraryColumns) {
+            try {
+                const saved = JSON.parse(this.$window.localStorage.getItem(getStorageKey("sort_then", this.mode)) || "null");
+                if (saved?.sortKey === sortKey && saved.secondary !== sortKey && typeof saved.secondaryDescending === "boolean"
+                    && this.libraryColumns.some(column => column.attribute === saved.secondary)) {
+                    this.state.secondary = saved.secondary;
+                    this.state.secondaryDescending = saved.secondaryDescending;
+                }
+            } catch { /* Ignore damaged secondary preferences. */ }
+        }
         this.renderState();
-        if (Array.from(this.headers).some((header) => header.sortKey === sortKey)) {
+        if (this.libraryColumns?.length || Array.from(this.headers).some(header => header.sortKey === sortKey)) {
             this.emitState();
         }
     }
@@ -150,6 +197,7 @@ export class SortHeaderController implements SortHeader {
     $onInit() {
         this.column.on("mousedown", this.onMouseDown);
         this.column.on("mouseup", this.onMouseUp);
+        this.column.on("keydown", this.onKeyDown);
         this.render();
     }
 
@@ -157,6 +205,7 @@ export class SortHeaderController implements SortHeader {
         this.sorting?.unregister(this);
         this.column.off("mousedown", this.onMouseDown);
         this.column.off("mouseup", this.onMouseUp);
+        this.column.off("keydown", this.onKeyDown);
         this.windowElement.off("mousemove", this.onWindowMouseMove);
     }
 
@@ -193,13 +242,27 @@ export class SortHeaderController implements SortHeader {
         this.isDragging = false;
         this.windowElement.off("mousemove", this.onWindowMouseMove);
         if (!this.disabled && !wasDragging && !$(event.target).closest(".rz-handle, button, input").length) {
-            this.sorting?.select(this.sortKey);
+            this.sorting?.select(this.sortKey, event.shiftKey);
         }
     };
 
+    private readonly onKeyDown = (event: JQuery.TriggeredEvent) => {
+        if (this.disabled || event.target !== this.column[0] || !["Enter", " "].includes(event.key)) return;
+        event.preventDefault();
+        this.sorting?.select(this.sortKey, event.shiftKey);
+    };
+
     private render() {
-        const isActive = !this.disabled && this.currentState?.sortKey === this.sortKey;
-        const descending = isActive && this.currentState?.descending === true;
+        const primary = !this.disabled && !!this.sortKey && this.currentState?.sortKey === this.sortKey;
+        const secondary = !this.disabled && !!this.sortKey && this.currentState?.secondary === this.sortKey;
+        const isActive = primary || secondary;
+        const descending = isActive && (primary ? this.currentState.descending : this.currentState.secondaryDescending);
+        if (this.sorting?.libraryColumns) {
+            this.column.attr("data-sort-priority", secondary ? "2" : primary ? "1" : null);
+            this.column.attr("aria-description", secondary
+                ? `Second sort, ${descending ? "descending" : "ascending"}. Shift Enter to reverse.`
+                : "Enter to sort. Shift Enter to set or clear the second sort.");
+        }
         const icon = this.column.children(".sorting.icon");
 
         if (this.disabled) {
@@ -212,6 +275,6 @@ export class SortHeaderController implements SortHeader {
         this.column.toggleClass("sortdown", descending);
         this.column.toggleClass("sortup", isActive && !descending);
         this.column.attr("aria-disabled", this.disabled === true ? "true" : "false");
-        this.column.attr("aria-sort", isActive ? (descending ? "descending" : "ascending") : "none");
+        this.column.attr("aria-sort", primary ? (descending ? "descending" : "ascending") : "none");
     }
 }

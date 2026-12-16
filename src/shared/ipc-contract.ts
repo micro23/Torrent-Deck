@@ -1,4 +1,5 @@
 import type { TorrentActionItem } from "./torrent-actions"
+import type { QueueSelection } from "./queue-position"
 
 export type Unsubscribe = () => void
 
@@ -11,6 +12,7 @@ export interface SpeedRecording {
 export interface ContextMenuItemModel {
     id?: string
     label: string
+    disabled?: boolean
     icon?: string
     role?: string
     checked?: boolean
@@ -232,10 +234,13 @@ export interface BittorrentFilePriority {
     readonly wanted: boolean
 }
 
+export type FileCompletionFilter = "complete" | "incomplete"
+
 export interface BittorrentSetTorrentFilePriorityRequest {
     id: string
     fileIndexes: number[]
     priorityId: string
+    completion?: FileCompletionFilter
 }
 
 export interface BittorrentRenameTorrentEntryRequest {
@@ -308,6 +313,7 @@ export interface TorrentClientFeatures {
     readonly labels?: boolean
     readonly fileSelection?: boolean
     readonly filePriorities?: readonly BittorrentFilePriority[]
+    readonly completionFilteredPriorities?: boolean
     readonly renameTorrentEntries?: boolean
     readonly uploadFileSelection?: boolean
     readonly setLocation?: boolean
@@ -356,6 +362,7 @@ export interface ResolvedTorrentClientFeatures {
     readonly labels: boolean
     readonly fileSelection: boolean
     readonly filePriorities: readonly BittorrentFilePriority[]
+    readonly completionFilteredPriorities: boolean
     readonly renameTorrentEntries: boolean
     readonly uploadFileSelection: boolean
     readonly setLocation: boolean
@@ -517,7 +524,7 @@ export interface ElectorrentBridge {
         uploadTorrent(request: BittorrentUploadTorrentRequest): Promise<void>
         invokeAction(request: BittorrentInvokeActionRequest): Promise<void>
         getActions(): Promise<TorrentActionItem[]>
-        setSelectedTorrents(ids: string[]): Promise<void>
+        setSelectedTorrents(ids: string[], queue?: QueueSelection): Promise<void>
         getTorrentDetails(request: BittorrentGetTorrentDetailsRequest): Promise<BittorrentTorrentDetailsData>
         getTorrentFiles(request: BittorrentGetTorrentFilesRequest): Promise<BittorrentTorrentDetailsFile[]>
         getTorrentPeers(request: BittorrentGetTorrentPeersRequest): Promise<BittorrentTorrentPeer[]>
@@ -526,7 +533,7 @@ export interface ElectorrentBridge {
         editTorrentTracker(request: BittorrentEditTorrentTrackerRequest): Promise<void>
         removeTorrentTracker(request: BittorrentRemoveTorrentTrackerRequest): Promise<void>
         setTorrentFileSelection(request: BittorrentSetTorrentFileSelectionRequest): Promise<void>
-        setTorrentFilePriority(request: BittorrentSetTorrentFilePriorityRequest): Promise<void>
+        setTorrentFilePriority(request: BittorrentSetTorrentFilePriorityRequest): Promise<void | { skipped: number }>
         renameTorrentEntry(request: BittorrentRenameTorrentEntryRequest): Promise<void>
     }
     updates: {

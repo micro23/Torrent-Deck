@@ -82,5 +82,19 @@ export function speedPlot(samples: number[][], now: number, minutes: number, dae
             ...(minutes >= 1440 ? { month: 'short' as const, day: 'numeric' as const } : {}) };
     const format = new Intl.DateTimeFormat(undefined, options);
     const labels = [start, start + span / 2, now].map(time => format.format(time));
-    return { max, paths, labels };
+    return { max, paths, labels, points, start, span };
+}
+
+// Inspection follows the same time-bucket averages as the rendered lines.
+// Snap to a real observation on either side of a gap, never interpolate an outage.
+export function nearestSpeedPoint(points: number[][], time: number) {
+    let left = 0, right = points.length;
+    while (left < right) {
+        const middle = Math.floor((left + right) / 2);
+        if (points[middle][0] < time) left = middle + 1;
+        else right = middle;
+    }
+    if (left === 0) return points.length ? 0 : -1;
+    if (left === points.length || time - points[left - 1][0] <= points[left][0] - time) return left - 1;
+    return left;
 }

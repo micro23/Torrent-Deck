@@ -1,11 +1,16 @@
 <div id="page-settings" class="wrapper">
     <div class="ui stretched segment">
         <nav class="settings sidebar" aria-label="Preferences sections">
-            <select class="settings-category-picker" aria-label="Preferences section" ng-model="page">
-                <option ng-repeat="section in settingsSections" value="{{section.id}}">{{section.label}}</option>
+            <input class="preference-search" type="search" aria-label="Search preferences" placeholder="Search preferences"
+                ng-model="preferenceQuery" ng-change="filterSections()" ng-keydown="searchKey($event)"
+                ng-disabled="!settingsReady" aria-describedby="preference-search-help">
+            <span id="preference-search-help">Use the up and down arrows to browse sections. Press Enter to focus a match.</span>
+            <select class="settings-category-picker" aria-label="Preferences section" ng-model="page"
+                    ng-change="gotoPage(page)" ng-show="visibleSections.length">
+                <option ng-repeat="section in visibleSections" value="{{section.id}}">{{section.label}}</option>
             </select>
             <div class="nav" ng-keydown="navigateSections($event)">
-                <button type="button" ng-repeat="section in settingsSections track by section.id"
+                <button type="button" ng-repeat="section in visibleSections track by section.id"
                         data-role="settings-tab-{{section.id}}" ng-class="activeOn(section.id)"
                         ng-attr-aria-current="{{page === section.id ? 'page' : undefined}}" ng-click="gotoPage(section.id)">
                     <i class="large {{section.icon}} icon" aria-hidden="true"></i>{{section.label}}
@@ -15,7 +20,8 @@
         <div class="container">
             <div class="content">
               <div class="ui negative message" role="alert" ng-if="settingsError">{{ settingsError }}</div>
-              <fieldset class="settings-fields" ng-switch="page" ng-disabled="!settingsReady || saving" ng-attr-inert="{{ !settingsReady || saving ? true : undefined }}">
+              <p role="status" ng-if="!visibleSections.length">No matching preferences. Try another search.</p>
+              <fieldset class="settings-fields" ng-show="visibleSections.length" ng-switch="page" ng-disabled="!settingsReady || saving" ng-attr-inert="{{ !settingsReady || saving ? true : undefined }}">
                 <div ng-switch-when="general" id="page-settings-general">
                     <settings-general
                         settings="settings"

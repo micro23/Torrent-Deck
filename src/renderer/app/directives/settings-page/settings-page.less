@@ -33,6 +33,20 @@ settings-page {
         border-right: 1px solid @borderColor;
 
         overflow-y: auto;
+        .preference-search {
+            display: block;
+            width: calc(100% - 24px);
+            min-width: 0;
+            margin: 14px 12px 0;
+            padding: 8px 10px;
+            border: 1px solid var(--line-strong);
+            border-radius: var(--deck-control-radius, 7px);
+            background: var(--surface-2);
+            color: var(--text);
+            font: inherit;
+            &:focus-visible { outline: 2px solid var(--cyan); }
+        }
+        #preference-search-help { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
         .settings-category-picker { display: none; }
         .nav { display: grid; margin: 0; padding: 1em; }
         .nav button { margin: .2em 0; padding: 10px; color: inherit; background: transparent; border: 0; border-radius: 5px; text-align: left; font: inherit; font-size: 15px; cursor: pointer; }
@@ -78,6 +92,7 @@ settings-page {
     }
 
     .settings-fields { min-width: 0; margin: 0; padding: 0; border: 0; }
+    .settings-fields [tabindex="-1"]:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
 
     @media (max-width: 900px) {
         .ui.stretched.segment { flex-direction: column; margin: 12px; }
@@ -85,10 +100,11 @@ settings-page {
             flex: 0 0 auto;
             width: 100%;
             height: auto;
-            max-height: 120px;
+            max-height: 136px;
             overflow-y: auto;
             border-right: 0;
             border-bottom: 1px solid @borderColor;
+            .preference-search { width: calc(100% - 16px); margin: 8px 8px 0; padding: 6px 8px; }
             .nav { display: flex; flex-wrap: wrap; gap: 4px; padding: 8px; }
             .nav button { margin: 0; padding: 8px; font-size: 12px; }
         }
@@ -100,8 +116,11 @@ settings-page {
     }
     @media (max-width: 540px), (max-width: 900px) and (max-height: 420px) {
         .settings.sidebar {
+            display: flex;
+            align-items: center;
+            .preference-search, .settings-category-picker { width: calc(50% - 16px); min-width: 0; margin: 6px 8px; }
             .nav { display: none; }
-            .settings-category-picker { display: block; width: calc(100% - 16px); margin: 6px 8px; padding: 5px; }
+            .settings-category-picker { display: block; padding: 5px; }
         }
     }
 }

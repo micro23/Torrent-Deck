@@ -1,7 +1,7 @@
 import fs from "node:fs"
 import path from "node:path"
 import chai from "chai"
-import { browser } from "@wdio/globals"
+import { $, browser } from "@wdio/globals"
 import parseTorrent from "parse-torrent"
 import * as e2e from "../../e2e"
 import { eventually } from "../../e2e/eventually"
@@ -67,6 +67,17 @@ describe("upload queue", function () {
       await fs.promises.copyFile(watchTorrentPath, watchedTorrentPath)
 
       await eventually(() => this.app.uploadTorrentModalPendingCountLabel()).contains("3 torrents remaining", { timeout: 30 * 1000 })
+
+      const picker = $("#uploadTorrentModal select[aria-label='Review queue']")
+      await picker.selectByIndex(2)
+      await eventually(() => this.app.uploadTorrentModalLabel()).equals(torrentItems[2].name)
+      await picker.selectByIndex(1)
+      await eventually(() => this.app.uploadTorrentModalLabel()).equals(torrentItems[0].name)
+      // Return the other two items to the original order as well.
+      await picker.selectByIndex(2)
+      await eventually(() => this.app.uploadTorrentModalLabel()).equals(torrentItems[1].name)
+      await picker.selectByIndex(1)
+      await eventually(() => this.app.uploadTorrentModalLabel()).equals(torrentItems[0].name)
 
       const windowState = await browser.electron.execute((electron) => ({
         isHeadless: electron.app.commandLine.hasSwitch("headless"),

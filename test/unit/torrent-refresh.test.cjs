@@ -11,6 +11,7 @@ function createPage(parse) {
   const windowEvents = new Map()
   const stored = new Map()
   const alerts = []
+  const notices = []
   const page = { $applyAsync() {}, $evalAsync() {}, $on: (event, callback) => events.set(event, callback), $watch() {}, $broadcast() {} }
   const root = { $on: () => () => {}, $applyAsync() {}, $emit() {} }
   const timeout = callback => { timers.add(callback); return callback }
@@ -25,25 +26,66 @@ function createPage(parse) {
   vm.runInNewContext(compiled, {
     exports,
     document: { activeElement: { id: "torrentTable" } },
-    localStorage: { getItem: key => stored.get(key), setItem: (key, value) => stored.set(key, value) },
+    localStorage: { getItem: key => stored.get(key), setItem: (key, value) => stored.set(key, value), removeItem: key => stored.delete(key) },
     window: { performance, addEventListener: (name, fn) => windowEvents.set(name, fn),
       removeEventListener: name => windowEvents.delete(name),
       electorrent: { torrents: { parse }, app: { getMeta: async () => ({}) }, bittorrent: { setSelectedTorrents() {} } } },
     require: name => {
       if (name === '@shared/server-address') return require('../../src/shared/server-address.ts')
+      if (name === '@shared/queue-position') return require('../../src/shared/queue-position.ts')
       if (name === '@shared/transfer-link') return require('../../src/shared/transfer-link.ts')
       if (name === 'fuse.js') return require(name)
       if (name === './speed-history') return require('../../src/renderer/app/directives/torrents-page/speed-history.ts')
+      if (name === '@renderer/app/services/column') return require('../../src/renderer/app/services/column.ts')
+      if (name === './library-search') return require('../../src/renderer/app/directives/torrents-page/library-search.ts')
       if (name === './ocean-telemetry') return require('../../src/renderer/app/directives/torrents-page/ocean-telemetry.ts')
       if (name.endsWith('torrent-label-filter')) return { matchesLabelFilter: (label, filter) => !filter || label === filter }
       return {}
     },
   })
   new exports.TorrentsPageController(root, page, timeout, () => {}, q, {}, {
-    alert: (...args) => alerts.push(args), warning: (...args) => alerts.push(args), ok() {}, enableAll() {}, disableAll() {},
+    alert: (...args) => alerts.push(args), warning: (...args) => alerts.push(args), ok: (...args) => notices.push(args), enableAll() {}, disableAll() {},
   }, { getAllSettings: () => ({ ui: {} }) })
-  return { events, timers, windowEvents, stored, alerts, page, root }
+  return { events, timers, windowEvents, stored, alerts, notices, page, root }
 }
+
+test('queue controls respect the live position and use one post-action snapshot for the entire selection', async () => {
+  const { page, root, alerts, notices } = createPage()
+  const first = { id: 'a', torrentQueueOrder: 1 }
+  const second = { id: 'b', torrentQueueOrder: 2 }
+  page.arrayTorrents = [first, second]
+  page.torrents = { a: first, b: second }
+  root.$btclient = {}
+  let moves = 0, reads = 0
+  const move = async () => { moves++ }
+  const request = (queueDirection, rows) => page.doContextAction(move, 'Queue', { queueDirection }, rows)
+  page.update = async full => {
+    assert.equal(full, true)
+    reads++
+    first.torrentQueueOrder = 2
+  }
+  await request('up', [first])
+  await request('top', [first, second])
+  assert.equal(moves, 0)
+  assert.match(alerts.at(-1)[1], /top/)
+  await request('down', [first])
+  assert.match(notices.at(-1)[1], /position is 2/)
+  await request('bottom', [first])
+  assert.match(notices.at(-1)[1], /Still at position 2/)
+  second.torrentQueueOrder = 3
+  await request('down', [first, second])
+  assert.equal(moves, 3)
+  assert.equal(reads, 3)
+  assert.match(notices.at(-1)[1], /2 unchanged/)
+  second.torrentQueueOrder = undefined
+  await request('up', [second])
+  assert.equal(moves, 3)
+  assert.match(alerts.at(-1)[1], /only transfers in the queue/)
+  page.update = async () => { throw Error('offline') }
+  await request('top', [first])
+  assert.match(alerts.at(-1)[1], /Could not check/)
+  assert.equal(notices.length, 3)
+})
 
 test('returning online retries the existing session immediately and leaves stopped polling stopped', async () => {
   const { events, windowEvents, timers, root, page } = createPage()
@@ -325,4 +367,126 @@ test('editing a Deluge profile isolates chart history and preserves its original
   root.$server = oldServer
   await page.update()
   assert.equal(page.deckChartMax, 220 * 1.2)
+})
+
+test('live search combines phrases, exclusions, numeric thresholds and independent swarm counts', () => {
+  const { compileLibraryQuery } = require('../../src/renderer/app/directives/torrents-page/library-search.ts')
+  const row = {
+    name: 'Live set Café', hash: 'abc456', trackerHost: 'music.example.org', savePath: '/Live Archives',
+    statusText: () => 'Downloading', torrentQueueOrder: 1, size: 2 * 1024 ** 3, uploaded: 1024 ** 3,
+    percent: 999.9, eta: 840, seedingTime: 604800, ratio: Infinity, downloadSpeed: 1024 ** 2, uploadSpeed: 0,
+    seedsInSwarm: 8, seedsConnected: 0, peersInSwarm: 10, peersConnected: 3, reportsLongEta: true,
+  }
+  const matches = (query, changes = {}) => compileLibraryQuery(query)({ ...row, ...changes })
+  assert.equal(compileLibraryQuery('live cafe'), undefined, 'ordinary words use the original fuzzy cache')
+  assert.ok(matches('name:"live set" cafe\u0301 -demo path:"live archives" tracker:example hash:c45'))
+  assert.ok(matches('is:transferring down:>=1MiB/s up:0 size:2GB uploaded:>=1024MB'))
+  assert.ok(matches('state:"downloading" eta:<15m seeded:>=7d progress:>99.9% progress:<100 ratio:>50'))
+  assert.ok(matches('seeds:8 connected-seeds:0 peers:10 connected-peers:3 queue:<=5'))
+  assert.ok(!matches('state:"downloading"', { statusText: () => 'Downloading Metadata' }))
+  assert.ok(!matches('name:"live set" -demo', { name: 'Live set demo' }))
+  assert.ok(!matches('queue:<=5', { torrentQueueOrder: 0 }))
+  assert.ok(!matches('eta:<15m', { eta: 0 }))
+  assert.ok(!matches('down:0', { downloadSpeed: undefined }))
+  assert.ok(!matches('connected-peers:0', { peersConnected: -1 }))
+  assert.ok(!matches('progress:100%'))
+})
+
+test('pinned queries and two-level sorting use live values, and selection totals cover all filtered rows', async () => {
+  const { page, root, events, stored } = createPage()
+  const { Column } = require('../../src/renderer/app/services/column.ts')
+  const row = (id, speed) => ({
+    id, name: 'Album', decodedName: 'Album', size: 4, downloadSpeed: speed, uploadSpeed: 0,
+    isStatusDownloading: () => true, isStatusSeeding: () => false, statusText: () => 'Downloading',
+    isStatusPaused: () => false, isStatusQueued: () => false, isStatusCompleted: () => false,
+    isStatusStopped: () => false, isStatusError: () => false,
+  })
+  const rows = Array.from({ length: 200 }, (_, index) => row(String(index), index))
+  root.$server = { id: 'test', columns: [
+    { attribute: 'decodedName', sort: Column.ALPHABETICAL },
+    { attribute: 'downloadSpeed', sort: Column.NUMERICAL },
+  ] }
+  root.$btclient = { torrents: async () => ({ dirty: true, all: rows }) }
+  const palette = { query: '' }
+  const updatePalette = () => events.get('shortcut:library')({}, palette, false)
+  await page.update()
+  events.get('shortcut:pin')({}, 'down:>=100', false)
+  events.get('shortcut:pin')({}, 'down:>=100', false)
+  updatePalette()
+  assert.equal(palette.pins.length, 1)
+  assert.equal(palette.pins[0].count, 100)
+  page.changeSorting({ sortKey: 'decodedName', descending: false, secondary: 'downloadSpeed', secondaryDescending: true })
+  assert.equal(page.arrayTorrents[0].id, '199')
+  events.get('select:torrents')()
+  assert.equal(page.selectionTotals.size, 800)
+  assert.equal(page.selectionTotals.down, 19900)
+  assert.equal(page.selectionTotals.up, 0)
+  rows[0] = { ...row('0', 1000), uploadSpeed: undefined }
+  await page.update()
+  updatePalette()
+  assert.equal(palette.pins[0].count, 101)
+  assert.equal(page.arrayTorrents[0].id, '0')
+  assert.equal(page.selectionTotals.down, 20900)
+  assert.equal(page.selectionTotals.up, null)
+  events.get('shortcut:apply-search')({}, 'down:>=100')
+  assert.equal(page.arrayTorrents.length, 101)
+  assert.equal(page.selectedCount(), 101)
+  rows[0] = row('0', 1)
+  await page.update()
+  assert.equal(page.arrayTorrents.length, 100)
+  assert.equal(page.selectedCount(), 100)
+  root.$server.id = 'different-server'
+  updatePalette()
+  assert.equal(palette.pins.length, 0)
+  root.$server.id = 'test'
+  events.get('shortcut:pin')({}, 'down:>=100', true)
+  updatePalette()
+  assert.equal(palette.pins.length, 0)
+  stored.set('torrent-deck.pins.test', '{invalid')
+  updatePalette()
+  assert.equal(palette.pins.length, 0)
+})
+
+test('library sort remembers direction and tied fields per server and clears a tie with Shift on the primary', () => {
+  const exports = {}
+  const columns = require('../../src/renderer/app/services/column.ts')
+  const source = ts.transpileModule(fs.readFileSync('src/renderer/app/directives/sorting/sorting.controller.ts', 'utf8'), {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 },
+  }).outputText
+  vm.runInNewContext(source, { exports, require: () => columns })
+  const store = new Map()
+  const localStorage = {
+    getItem: key => store.get(key),
+    setItem: (key, value) => store.set(key, value),
+    removeItem: key => store.delete(key),
+  }
+  let state
+  function start(mode) {
+    const ctl = new exports.SortingController({ localStorage }, { $on() {}, $applyAsync() {} })
+    ctl.onSortChange = event => { state = event.$event }
+    ctl.mode = mode
+    ctl.libraryColumns = [
+      { attribute: 'statusMessage', sort: columns.Column.ALPHABETICAL },
+      { attribute: 'downloadSpeed', sort: columns.Column.NUMERICAL },
+    ]
+    ctl.$onInit()
+    return ctl
+  }
+  const first = start('first')
+  first.select('statusMessage', false)
+  first.select('downloadSpeed', true)
+  assert.equal(state.descending, false)
+  assert.equal(state.secondaryDescending, true)
+  first.select('downloadSpeed', true)
+  start('second')
+  assert.equal(state.secondary, undefined)
+  const restored = start('first')
+  assert.equal(state.sortKey, 'statusMessage')
+  assert.equal(state.descending, false)
+  assert.equal(state.secondary, 'downloadSpeed')
+  assert.equal(state.secondaryDescending, false)
+  restored.select('statusMessage', true)
+  assert.equal(state.secondary, undefined)
+  start('first')
+  assert.equal(state.secondary, undefined)
 })

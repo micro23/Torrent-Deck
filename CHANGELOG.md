@@ -1,5 +1,15 @@
 # Changes since the Electorrent fork
 
+## 2.19.38 — live library tools and compact dashboards
+
+- Switch between the full dashboard and a compact library in every theme. Inspect Darkhand speed history with the pointer or arrow keys.
+- Filter live speeds, progress, queue positions and connected peers, pin searches locally and see matching counts. Shift-click a heading to break ties. The selection bar shows combined size and live speeds.
+- Choose and undo column presets, search Preferences and jump directly to a page of files, peers or trackers.
+- Check queue moves against the refreshed library. Filter completed or incomplete files and recheck progress before changing priorities.
+- Review pending adds in any order. Keep file choices and check for existing transfers before retrying an interrupted add.
+- Show tracker initials locally by default. Optional tracker icons load directly from the site. Removed the third-party icon service.
+- Adapt Deluge Deck 1.0.120 theme fixes for desktop windows.
+
 ## 2.19.37 — readable transfer lists across all 38 themes
 
 - Keep enabled fields visible when the library narrows. The torrent name spans up to three lines beside rows of metrics. Hover for the full name or click it to open Details.

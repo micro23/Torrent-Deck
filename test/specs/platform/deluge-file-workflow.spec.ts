@@ -243,6 +243,50 @@ describe("native Deluge file workflow", function () {
     }
   })
 
+  it("jumps to distant detail pages and filters by completion and live peer rates", async function () {
+    this.timeout(60_000)
+    const torrent = new Torrent({ hash: "d".repeat(40), app: this.app })
+    const files = Array.from({ length: 203 }, (_, index) => ({ index, size: 4096, path: `media/${String(index).padStart(3, "0")}.txt` }))
+    torrents[torrent.hash] = {
+      name: "Paged details", state: "Paused", files,
+      file_priorities: files.map(() => 4),
+      file_progress: files.map(file => file.index === 0 ? 1 : 0.99999),
+      peers: Array.from({ length: 102 }, (_, n) => ({ ip: `192.0.2.${n + 1}`, client: "Peer", up_speed: n === 100 ? 30 : 0 })),
+      trackers: Array.from({ length: 102 }, (_, n) => ({ url: `https://tracker-${n}.example/announce`, tier: n })),
+    }
+    try {
+      await torrent.waitForExist()
+      const panel = await torrent.openDetailsPanel()
+      await torrent.openDetailsTab("files")
+      const picker = panel.$("select[aria-label='File page']")
+      await picker.waitForDisplayed()
+      await picker.selectByIndex(2)
+      await eventually(() => panel.$(".torrent-details-files-content bdi").getText()).equals("media")
+      await eventually(async () => (await panel.$$("#torrentDetailsFilesTable tbody tr")).length).equals(4)
+      const filter = panel.$(".torrent-file-filter")
+      await filter.selectByVisibleText("Complete")
+      await eventually(() => panel.$(".torrent-file-tools [role='status']").getText()).equals("1 matching file")
+      await filter.selectByVisibleText("Incomplete")
+      await eventually(() => panel.$(".torrent-file-tools [role='status']").getText()).equals("202 matching files")
+      await torrent.openDetailsTab("peers")
+      const peers = panel.$("select[aria-label='Peer page']")
+      await peers.waitForDisplayed()
+      await peers.selectByIndex(2)
+      await eventually(async () => (await panel.$$("#torrentDetailsPeersTable tr[data-peer-ip]")).length).equals(2)
+      await panel.$(".torrent-active-peers input").click()
+      await eventually(() => panel.$(".torrent-file-tools [role='status']").getText()).equals("1 of 102 peers")
+      await panel.$("tr[data-peer-ip='192.0.2.101']").waitForDisplayed()
+      await torrent.openDetailsTab("trackers")
+      const trackers = panel.$("select[aria-label='Tracker page']")
+      await trackers.waitForDisplayed()
+      await trackers.selectByIndex(2)
+      await eventually(async () => (await panel.$$("#torrentDetailsTrackersTable tr[data-tracker-url]")).length).equals(2)
+    } finally {
+      if (await $("[data-role='torrent-details-panel']").isDisplayed()) await torrent.closeDetailsPanel()
+      delete torrents[torrent.hash]
+    }
+  })
+
   it("loads the new torrent while an earlier tracker request is pending", async function () {
     this.timeout(45_000)
     const first = new Torrent({ hash: "a".repeat(40), app: this.app })
