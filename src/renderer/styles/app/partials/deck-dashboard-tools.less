@@ -96,7 +96,21 @@ html[data-theme] body #page-torrents .deck-control-strip .deck-toolbar-right .ac
         .deck-toolbar-search { min-width: 0; }
     }
 }
+// Darkhand reserves room for the wider of its two control groups on both
+// sides of Search. Shrink Search before allowing an asymmetric grid to move
+// its center; the intrinsic side minima still prevent overlaps in tight space.
+@media (min-width: 901px) {
+    html[data-theme="darkhand"][data-theme][data-theme] body #page-torrents .deck-overview .deck-control-strip {
+        --darkhand-toolbar-side: 445px;
+        grid-template-columns: minmax(max-content, 1fr)
+            clamp(130px, calc(100% - 2 * var(--darkhand-toolbar-side)), 34%)
+            minmax(max-content, 1fr);
+    }
+}
 @media (min-width: 901px) and (max-width: 1150px) {
+    html[data-theme="darkhand"][data-theme][data-theme] body #page-torrents .deck-overview .deck-control-strip {
+        --darkhand-toolbar-side: 375px;
+    }
     html[data-theme] body #page-torrents .deck-toolbar-left .torrent-action-button {
         .torrent-action-label { display: none !important; }
         .icon { margin: 0 !important; }

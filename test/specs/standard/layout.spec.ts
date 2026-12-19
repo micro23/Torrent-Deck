@@ -3,9 +3,26 @@ import { $, $$, browser } from "@wdio/globals"
 import { eventually } from "../../e2e/eventually"
 import { configureSpec } from "../../framework/fixture"
 import { restartApplication } from "../../shared"
-import { visibleBounds } from "../../e2e/geometry"
+import { clickVisibleElement, visibleBounds } from "../../e2e/geometry"
 
 const assert: Chai.AssertStatic = chai.assert
+
+async function assertCenteredToolbarSearch() {
+  const toolbar = await visibleBounds(".deck-control-strip")
+  const search = await visibleBounds(".deck-toolbar-search input")
+  const sessions = await visibleBounds(".session-quick-actions")
+  const right = await visibleBounds(".deck-toolbar-right")
+  const toolbarCenter = toolbar.x + toolbar.width / 2
+  const searchCenter = search.x + search.width / 2
+  assert.closeTo(searchCenter, toolbarCenter, 2, "search is centered in the toolbar")
+  for (const [controls, label] of [[sessions, "session actions"], [right, "layout controls"]] as const) {
+    const separated = controls.x + controls.width <= search.x + 1
+      || search.x + search.width <= controls.x + 1
+      || controls.y + controls.height <= search.y + 1
+      || search.y + search.height <= controls.y + 1
+    assert.isTrue(separated, `search clears the ${label}`)
+  }
+}
 
 describe("layout", function () {
   configureSpec()
@@ -33,11 +50,7 @@ describe("layout", function () {
     await this.app.torrentsPageIsVisible()
 
     await this.app.setTorrentSidebarCollapsed(false)
-    const toolbar = await visibleBounds(".deck-control-strip")
-    const search = await visibleBounds(".deck-toolbar-search input")
-    const toolbarCenter = toolbar.x + toolbar.width / 2
-    const searchCenter = search.x + search.width / 2
-    assert.closeTo(searchCenter, toolbarCenter, 2, "search is centered in the toolbar")
+    await assertCenteredToolbarSearch()
     const sidebar = $("torrent-sidebar")
     const sidebarBottom = (await sidebar.getLocation()).y + (await sidebar.getSize()).height
     const collapseButton = $("[data-role='torrent-sidebar-toggle']")
@@ -53,16 +66,22 @@ describe("layout", function () {
       .satisfies("give the content more space", (width) => width > expandedContentWidth + 50)
 
     assert.isTrue(await this.app.isTorrentSidebarCollapsed())
+    await assertCenteredToolbarSearch()
     await $("torrent-sidebar .nav li[data-state='all']").waitForDisplayed()
 
     await restartApplication(this)
     await this.app.torrentsPageIsVisible()
     assert.isTrue(await this.app.isTorrentSidebarCollapsed())
+    await assertCenteredToolbarSearch()
 
     await this.app.setTorrentSidebarCollapsed(false)
     assert.isFalse(await this.app.isTorrentSidebarCollapsed())
     await eventually(async () => (await $("torrent-sidebar").getSize()).width)
       .equals(expandedWidth)
+    await assertCenteredToolbarSearch()
+    const search = ".deck-toolbar-search input"
+    await clickVisibleElement(search)
+    assert.isTrue(await $(search).isFocused(), "restored search remains clickable")
   })
 
   it("keeps the collapsed Terminal shelf controls inside its bounds", async function () {
